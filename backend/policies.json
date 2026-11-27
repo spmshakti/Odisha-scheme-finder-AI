@@ -1,0 +1,338 @@
+[
+  {
+    "id": "ug-merit",
+    "category": "Education",
+    "application_url": "https://scholarship.odisha.gov.in/",
+    "title": "e-Medhabruti UG Merit",
+    "version": "AY 2022–23",
+    "url": "https://dhe.odisha.gov.in/sites/default/files/2024-10/Guideline%20for%20scholarship%20under%20e-medhabruti%20for%20the%20AY%202022-23_0.pdf",
+    "description": "Merit scholarship for students entering a regular undergraduate degree.",
+    "passages": [
+      {"section": "Eligibility", "topic": "Domicile and annual income limit", "text": "The AY 2022–23 guideline required permanent residence in Odisha and annual parental income of no more than ₹6 lakh from all sources."},
+      {"section": "Eligibility", "topic": "Minimum marks and course eligibility", "text": "For AY 2022–23 UG Merit, candidates needed at least 60% in Class XII or its equivalent from a qualifying institution and had to be pursuing a regular degree at a recognized institution."},
+      {"section": "Eligibility", "topic": "First year and when to apply", "text": "The AY 2022–23 guideline limited fresh applications to the year the student joined the degree course."}
+    ]
+  },
+  {
+    "id": "gopabandhu",
+    "category": "Education",
+    "application_url": "https://scholarship.odisha.gov.in/",
+    "title": "Gopabandhu Sikhya Sahayata Yojana",
+    "version": "AY 2020–21 to 2022–23",
+    "url": "https://dhe.odisha.gov.in/sites/default/files/2024-10/Gopabandhu%20Sikhya%20Sahayata%20Yojana%20Guideline-2020-21%2C%2021-22%2C22-23.pdf",
+    "description": "Higher education assistance for students from specified vulnerable households.",
+    "passages": [
+      {"topic": "Higher education assistance for vulnerable households", "text": "The Higher Education Department published a Gopabandhu Sikhya Sahayata Yojana guideline for AY 2020–21 through 2022–23. Consult the dated guideline and the current portal for the applicable household categories and conditions."}
+    ]
+  },
+  {
+    "id": "portal",
+    "title": "Odisha State Scholarship Portal",
+    "version": "Portal instructions",
+    "url": "https://scholarship.odisha.gov.in/website/how-to-apply",
+    "description": "Official instructions for submitting scholarship applications.",
+    "passages": [
+      {"topic": "How to apply, register, and submit an application", "text": "The state portal's application guide tells students to sign in, select a scholarship, and provide student, academic, eligibility, and bank information before submitting the application."}
+    ]
+  },
+  {
+    "id": "cm-kisan",
+    "title": "CM KISAN",
+    "category": "Agriculture",
+    "version": "Registration guidelines",
+    "url": "https://cmkisan.odisha.gov.in/pdf/SOP-for-CM-KISAN.pdf",
+    "application_url": "https://cmkisan.odisha.gov.in/",
+    "description": "Financial support for eligible farmers and livelihood assistance for eligible landless agricultural households.",
+    "passages": [
+      {"section": "Benefits", "topic": "Farmer assistance and livelihood support", "text": "Odisha’s CM KISAN registration guidelines describe financial assistance for eligible small and marginal farmers and livelihood support for eligible landless agricultural households. The official CM KISAN portal provides registration information."}
+    ]
+  },
+  {
+    "id": "madhu-babu-pension",
+    "title": "Madhu Babu Pension Yojana",
+    "category": "Social welfare",
+    "version": "Department guidelines",
+    "url": "https://ssepd.odisha.gov.in/sites/default/files/2026-03/18%20GUIDELINES%20ON%20MADHU%20BABU%20PENSION%20YOJNA%20%28MBPY%29_0.pdf",
+    "application_url": "https://upmp.odisha.gov.in/website/home",
+    "description": "Monthly pension support for eligible older residents, widows, and people with disabilities, among other groups.",
+    "passages": [
+      {"section": "Benefits", "topic": "Monthly social security pension (MBPY)", "text": "The Madhu Babu Pension Yojana guidelines describe a monthly social security pension for eligible recipients, including older people, widows, and people with disabilities. Consult the official guidelines for the full list of categories and conditions."}
+    ]
+  },
+  {
+    "id": "subhadra",
+    "title": "SUBHADRA",
+    "category": "Women and families",
+    "profile_groups": [
+      "women"
+    ],
+    "version": "2024 Gazette resolution",
+    "url": "https://wcd.odisha.gov.in/sites/default/files/2025-07/1637%20Gazette%20Resolution%20ENGLISH_0.pdf",
+    "description": "Direct financial assistance for eligible women in Odisha. The resolution describes annual transfers and sets age, household and other eligibility conditions.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Direct financial assistance for eligible women in Odisha. The resolution describes annual transfers and sets age, household and other eligibility conditions."
+      }
+    ]
+  },
+  {
+    "id": "sudakshya",
+    "title": "Sudakshya",
+    "category": "Education",
+    "profile_groups": [
+      "girls_technical"
+    ],
+    "version": "Directorate scheme page",
+    "url": "https://dtet.odisha.gov.in/en/sudakshya",
+    "description": "Supports girls in government ITIs through fee relief and maintenance assistance. The Directorate also links to the order extending the scheme to polytechnics.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Supports girls in government ITIs through fee relief and maintenance assistance. The Directorate also links to the order extending the scheme to polytechnics."
+      }
+    ]
+  },
+  {
+    "id": "mamata-pmmvy",
+    "title": "MAMATA?PMMVY",
+    "category": "Women and families",
+    "profile_groups": [
+      "maternity"
+    ],
+    "version": "Joint implementation from April 2025",
+    "url": "https://wcd.odisha.gov.in/en/ICDS/mamata-pmmvy",
+    "description": "Conditional maternity assistance for eligible pregnant women and breastfeeding mothers, with payments tied to specified pregnancy and child health milestones.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Conditional maternity assistance for eligible pregnant women and breastfeeding mothers, with payments tied to specified pregnancy and child health milestones."
+      }
+    ],
+    "application_url": "https://mamata-pmmvy.odisha.gov.in/"
+  },
+  {
+    "id": "mission-shakti-loan",
+    "title": "Mission Shakti Loan",
+    "category": "Women and families",
+    "profile_groups": [
+      "self_help_group"
+    ],
+    "version": "Department FAQs",
+    "url": "https://missionshakti.odisha.gov.in/or/more/msd-FAQs",
+    "description": "Interest support for eligible bank loans to women's self-help groups. The department explains the loan and repayment conditions.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Interest support for eligible bank loans to women's self-help groups. The department explains the loan and repayment conditions."
+      }
+    ]
+  },
+  {
+    "id": "banishree",
+    "title": "Banishree Scholarship",
+    "category": "Education",
+    "profile_groups": [
+      "students_with_disabilities"
+    ],
+    "version": "Department guidelines",
+    "url": "https://ssepd.odisha.gov.in/sites/default/files/2026-03/13%20GUIDELINES%20ON%20BANISHREE.pdf",
+    "description": "Scholarship support for eligible students with disabilities. The department publishes the applicable requirements and application procedures.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Scholarship support for eligible students with disabilities. The department publishes the applicable requirements and application procedures."
+      }
+    ]
+  },
+  {
+    "id": "green-passage",
+    "title": "Green Passage Scheme",
+    "category": "Education",
+    "profile_groups": [
+      "students_without_parental_support"
+    ],
+    "version": "Higher Education Department",
+    "url": "https://dhe.odisha.gov.in/en/Schemes-and-Scholarship/Green-Passage-Scheme/About-Green-Passage-Scheme",
+    "description": "Education support for eligible children without parental support who are pursuing higher studies.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Education support for eligible children without parental support who are pursuing higher studies."
+      }
+    ]
+  },
+  {
+    "id": "kalinga-sikhya-sathi",
+    "title": "Kalinga Sikhya Sathi Yojana (KSSY)",
+    "category": "Education",
+    "profile_groups": [
+      "education_loan"
+    ],
+    "version": "Higher Education Department guidelines",
+    "url": "https://dhe.odisha.gov.in/en/dhe-schemes-scholarship/kssy/guidelines",
+    "description": "Interest support on qualifying education loans for students from Odisha pursuing higher studies. Check the current guideline and participating bank requirements.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Interest support on qualifying education loans for students from Odisha pursuing higher studies. Check the current guideline and participating bank requirements."
+      }
+    ]
+  },
+  {
+    "id": "st-sc-scholarships",
+    "title": "ST and SC Scholarships",
+    "category": "Education",
+    "profile_groups": [
+      "st_sc_student"
+    ],
+    "version": "Government scheme overview",
+    "url": "https://aadhaar.odisha.gov.in/schemesWeb",
+    "description": "The Odisha State Scholarship Portal provides access to scholarship schemes administered by the ST and SC Development Department. Eligibility varies by scholarship.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "The Odisha State Scholarship Portal provides access to scholarship schemes administered by the ST and SC Development Department. Eligibility varies by scholarship."
+      }
+    ],
+    "application_url": "https://www.scholarship.odisha.gov.in/"
+  },
+  {
+    "id": "pmjay-gjay",
+    "title": "Ayushman Bharat PM-JAY and Gopabandhu Jan Arogya Yojana",
+    "category": "Health",
+    "profile_groups": [
+      "health"
+    ],
+    "version": "AIIMS Bhubaneswar scheme page",
+    "url": "https://aiimsbhubaneswar.nic.in/schemes/gopabandhu-swasthya-kalyan-yojana-bsky/",
+    "description": "Health assurance for eligible households under Odisha's PM-JAY?GJAY arrangement. Confirm coverage and whether the hospital participates before seeking treatment.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Health assurance for eligible households under Odisha's PM-JAY?GJAY arrangement. Confirm coverage and whether the hospital participates before seeking treatment."
+      }
+    ]
+  },
+  {
+    "id": "state-food-security",
+    "title": "Odisha State Food Security Scheme",
+    "category": "Food and nutrition",
+    "profile_groups": [
+      "food"
+    ],
+    "version": "Food Supplies department implementation guide",
+    "url": "https://food.odisha.gov.in/en/e-bitaran-odisha/archive-rollout-phase",
+    "description": "Food security support for eligible people in Odisha. The department publishes the implementation guidance and eligibility process.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Food security support for eligible people in Odisha. The department publishes the implementation guidance and eligibility process."
+      }
+    ]
+  },
+  {
+    "id": "pmay-g",
+    "title": "Pradhan Mantri Awaas Yojana?Grameen",
+    "category": "Housing",
+    "profile_groups": [
+      "rural_housing"
+    ],
+    "version": "Odisha Rural Housing portal",
+    "url": "https://rh.odisha.gov.in/aboutus.php",
+    "description": "Rural housing assistance for eligible households without a permanent home. Check the official selection process and household verification requirements.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Rural housing assistance for eligible households without a permanent home. Check the official selection process and household verification requirements."
+      }
+    ],
+    "application_url": "https://rh.odisha.gov.in/"
+  },
+  {
+    "id": "antyodaya-gruha",
+    "title": "Antyodaya Gruha Jojana",
+    "category": "Housing",
+    "profile_groups": [
+      "rural_housing"
+    ],
+    "version": "Odisha Rural Housing portal",
+    "url": "https://rh.odisha.gov.in/aboutus.php",
+    "description": "Odisha rural housing support. The department lists Antyodaya Gruha Jojana and describes assistance for eligible rural households.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Odisha rural housing support. The department lists Antyodaya Gruha Jojana and describes assistance for eligible rural households."
+      }
+    ],
+    "application_url": "https://rh.odisha.gov.in/"
+  },
+  {
+    "id": "nirman-shramik",
+    "title": "Nirman Shramik Kalyan Yojana",
+    "category": "Workers and livelihoods",
+    "profile_groups": [
+      "construction_worker"
+    ],
+    "version": "Construction Workers Welfare Board guidelines",
+    "url": "https://nirmanshramik.odisha.gov.in/website/guidelines",
+    "description": "Welfare support for registered construction workers and their families. The board publishes education assistance guidelines and lists benefits including maternity and death assistance.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Welfare support for registered construction workers and their families. The board publishes education assistance guidelines and lists benefits including maternity and death assistance."
+      }
+    ],
+    "application_url": "https://nirmanshramik.odisha.gov.in/website/welcome"
+  },
+  {
+    "id": "nirman-shramik-housing",
+    "title": "Nirman Shramik Pucca Ghar Yojana",
+    "category": "Housing",
+    "profile_groups": [
+      "construction_worker_housing"
+    ],
+    "version": "Odisha Rural Housing portal",
+    "url": "https://rh.odisha.gov.in/aboutus.php",
+    "description": "Rural housing assistance for eligible registered construction workers. The department describes the registration requirement and implementation process.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Rural housing assistance for eligible registered construction workers. The department describes the registration requirement and implementation process."
+      }
+    ],
+    "application_url": "https://rh.odisha.gov.in/"
+  },
+  {
+    "id": "mukhyamantri-krushi-udyog",
+    "title": "Mukhyamantri Krushi Udyog Yojana (MKUY)",
+    "category": "Agriculture",
+    "profile_groups": [
+      "agri_enterprise"
+    ],
+    "version": "2024 scheme guidelines",
+    "url": "https://agri.odisha.gov.in/sites/default/files/2025-03/MKUY%20Guidelines%202024%2C%20dtd.%2012.03.2024.pdf",
+    "description": "Capital investment support for eligible commercial agriculture and allied-sector enterprises, subject to project and applicant requirements.",
+    "passages": [
+      {
+        "section": "Overview",
+        "topic": "Benefits and intended applicants",
+        "text": "Capital investment support for eligible commercial agriculture and allied-sector enterprises, subject to project and applicant requirements."
+      }
+    ]
+  }
+]
