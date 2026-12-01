@@ -12,7 +12,7 @@ type Recognition = {
   start(): void;
   abort(): void;
 };
-type SpeechWindow = Window & {
+type SpeechWindow = {
   SpeechRecognition?: new () => Recognition;
   webkitSpeechRecognition?: new () => Recognition;
 };
@@ -45,7 +45,7 @@ export function VoiceInput({ disabled, listening, onListeningChange, onTranscrip
       return;
     }
 
-    const browser = window as SpeechWindow;
+    const browser = window as unknown as SpeechWindow;
     const SpeechRecognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       setMessage("Voice input is unavailable in this browser. You can type your question.");
@@ -87,11 +87,12 @@ export function VoiceInput({ disabled, listening, onListeningChange, onTranscrip
   }
 
   const Icon = listening ? Square : Mic;
+  const label = listening ? "Cancel listening" : "Use microphone";
   return <div className="voice-input">
-    <Button type="button" onClick={toggle} disabled={disabled && !listening} aria-describedby="voice-hint">
-      <Icon size={17} aria-hidden="true" />{listening ? "Cancel listening" : "Use microphone"}
+    <Button type="button" onClick={toggle} disabled={disabled && !listening} aria-label={label} title={label} aria-describedby="voice-hint">
+      <Icon size={19} aria-hidden="true" />
     </Button>
-    <p id="voice-hint" className="hint">English (India). Your browser may process audio online.</p>
+    <p id="voice-hint" className="visually-hidden">English (India). Your browser may process audio online.</p>
     <p className="voice-message" role="status">{listening && !message ? "Listening… Speak your question." : message}</p>
   </div>;
 }

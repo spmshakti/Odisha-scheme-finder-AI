@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StrictFloat, StrictInt
 
-from backend.rag import EVIDENCE_BY_ID, POLICIES
+from backend.storage import catalog, database, evidence_by_ids, initialize
 
 Group = Literal[
     "student", "farmer", "landless", "older_adult", "widow", "disability",
@@ -16,7 +16,9 @@ MarksBand = Literal["under_60", "60_to_75", "75_and_above"]
 
 
 class SchemeProfile(BaseModel):
-    odisha_resident: bool
+    odisha_resident: bool | None = None
+    gender: Literal["woman", "man", "transgender", "non_binary", "other"] | None = None
+    social_category: Literal["general", "obc", "ews", "sc", "st", "other"] | None = None
     groups: set[Group | Literal["other"]] = Field(default_factory=set)
     support_options: set[Group] = Field(default_factory=set)
     age: Annotated[StrictInt, Field(ge=0, le=130)] | None = None
@@ -65,8 +67,10 @@ MARKS_DESCRIPTIONS = {
 
 
 def profile_search_context(profile: SchemeProfile) -> str:
-    residency = "a permanent resident of Odisha" if profile.odisha_resident else "not a permanent resident of Odisha"
-    sentences = [f"I am {residency}."]
+    sentences = []
+    if profile.odisha_resident is not None:
+        residency = "a permanent resident of Odisha" if profile.odisha_resident else "not a permanent resident of Odisha"
+        sentences.append(f"I am {residency}.")
     described_groups = profile.groups - {"other"}
     if described_groups:
         sentences.append("My circumstances include " + ", ".join(GROUP_DESCRIPTIONS[key] for key in sorted(described_groups)) + ".")
@@ -108,6 +112,14 @@ def profile_search_context(profile: SchemeProfile) -> str:
     return " ".join(sentences)
 
 
+def demographic_context(profile: SchemeProfile) -> str:
+    gender = {"woman": "woman", "man": "man", "transgender": "transgender person", "non_binary": "non-binary person"}
+    category = {"general": "General", "obc": "Other Backward Class (OBC)", "ews": "Economically Weaker Section (EWS)",
+                "sc": "Scheduled Caste (SC)", "st": "Scheduled Tribe (ST)"}
+    terms = [gender.get(profile.gender), category.get(profile.social_category)]
+    return " ".join(term for term in terms if term)
+
+
 def ug_merit_findings(resident, income_met, marks_met, qualifying_class_xii, recognized_degree, first_year):
     rules = [
         ("Permanent resident of Odisha", resident, "ug-merit-1"),
@@ -117,8 +129,11 @@ def ug_merit_findings(resident, income_met, marks_met, qualifying_class_xii, rec
         ("Pursuing a regular degree at a recognized institution", recognized_degree, "ug-merit-2"),
         ("Applying in the year of joining the degree", first_year, "ug-merit-3"),
     ]
+    with database() as db:
+        initialize(db)
+        evidence = {item["id"]: item for item in evidence_by_ids(db, [rule[2] for rule in rules])}
     return [
-        {"label": label, "passed": passed, "citation": EVIDENCE_BY_ID[source]}
+        {"label": label, "passed": passed, "citation": evidence[source]}
         for label, passed, source in rules
     ]
 
@@ -132,9 +147,9 @@ PROFILE_GROUPS = {
 STATUS_ORDER = {"matches_rules": 0, "potential": 1, "review": 2, "unmet": 3}
 
 
-def check_schemes(profile: SchemeProfile | None, text_matches: set[str] | None = None):
-    text_matches = text_matches or set()
-    profile = profile or SchemeProfile(odisha_resident=False)
+def check_schemes(profile: SchemeProfile | None, text_matches=None):
+    evidence_rank = {scheme: rank for rank, scheme in enumerate(dict.fromkeys(text_matches or ()))}
+    profile = profile or SchemeProfile()
     profile_groups = profile.groups.copy()
     if profile.age is not None and profile.age >= 60:
         profile_groups.add("older_adult")
@@ -142,16 +157,28 @@ def check_schemes(profile: SchemeProfile | None, text_matches: set[str] | None =
     all_groups = profile_groups | profile.support_options
 
     results = []
-    for scheme in POLICIES:
+    with database() as db:
+        initialize(db)
+        schemes = catalog(db)
+    for scheme in schemes:
         if not scheme.get("category"):
             continue
         groups, reason = PROFILE_GROUPS.get(scheme["id"], (set(), "Review the official guidelines for eligibility."))
         if scheme.get("profile_groups"):
             groups = set(scheme["profile_groups"])
             reason = scheme["description"]
-        matched_question = scheme["id"] in text_matches
+        matched_question = scheme["id"] in evidence_rank
         matched_selections = groups & selected_groups
         match_reasons = []
+        demographic_match = (
+            profile.gender == "woman" and "women" in groups
+            and (matched_question or not selected_groups or bool(matched_selections))
+            or profile.social_category in {"sc", "st"}
+            and "st_sc_student" in groups
+            and ("student" in profile_groups or "st_sc_student" in profile.support_options or matched_question)
+        )
+        if demographic_match:
+            match_reasons.append("The scheme serves a group you selected.")
         if matched_selections:
             details = ", ".join(GROUP_DESCRIPTIONS[key] for key in sorted(matched_selections))
             if profile.support_options:
@@ -163,7 +190,9 @@ def check_schemes(profile: SchemeProfile | None, text_matches: set[str] | None =
         if matched_question:
             match_reasons.append("Policy passages for this scheme matched your search.")
         relevant = bool(match_reasons)
-        status = "potential" if matched_question or (profile.odisha_resident and groups & all_groups) else "review"
+        status = "potential" if matched_question or (
+            profile.odisha_resident is not False and (groups & all_groups or demographic_match)
+        ) else "review"
         findings = []
         if scheme["id"] == "ug-merit" and "student" in profile_groups:
             income = profile.annual_income
@@ -185,12 +214,17 @@ def check_schemes(profile: SchemeProfile | None, text_matches: set[str] | None =
                 reason += " Check how your existing government pension affects this application."
             if "disability" in profile_groups and profile.disability_certificate is False:
                 reason += " Check what proof of disability the application requires."
-        results.append({
+        result = {
             **{key: value for key, value in scheme.items() if key != "passages"},
             "status": status,
             "relevant": relevant,
             "match_reasons": match_reasons,
             "reason": reason,
             "findings": findings,
-        })
-    return sorted(results, key=lambda item: STATUS_ORDER[item["status"]])
+        }
+        results.append(((
+            not relevant, not bool(matched_selections and profile.support_options),
+            not demographic_match, not bool(matched_selections),
+            evidence_rank.get(scheme["id"], len(evidence_rank)), STATUS_ORDER[status],
+        ), result))
+    return [item for _, item in sorted(results, key=lambda pair: pair[0])]

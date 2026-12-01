@@ -2,7 +2,7 @@ import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 
 export type SearchFailure = {
   stage: "semantic" | "generate";
-  kind: "http" | "network" | "invalid_response";
+  kind: "http" | "network" | "invalid_response" | "unavailable";
   status?: number;
 };
 
@@ -14,6 +14,7 @@ export type SearchStep = {
 };
 
 export function failureLabel(failure: SearchFailure) {
+  if (failure.kind === "unavailable") return "The search index is unavailable. Using keyword search.";
   const action = failure.stage === "semantic" ? "AI policy search" : "AI answer generation";
   const reason = failure.kind === "http" ? ` (Groq HTTP ${failure.status})`
     : failure.kind === "network" ? " (Groq connection failed)"
@@ -25,7 +26,7 @@ export function failureLabel(failure: SearchFailure) {
 function stepLabel(step: SearchStep) {
   switch (step.stage) {
     case "prepare": return "Prepare search";
-    case "semantic": return "Match policies by meaning";
+    case "semantic": return "Search the policy index";
     case "keyword": return "Match policy keywords";
     case "generate": return "Draft cited AI answer";
     case "sources": return "Prepare source passages";

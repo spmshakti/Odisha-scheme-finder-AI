@@ -1,0 +1,474 @@
+[
+  {
+    "question": "What marks did UG Merit require in AY 2022–23?",
+    "group": "history",
+    "evidence": [
+      {
+        "citation_id": "ug-merit-2"
+      }
+    ],
+    "filters": {
+      "scheme_id": "ug-merit",
+      "version": "AY 2022–23"
+    }
+  },
+  {
+    "question": "What was the parental income cap for e-Medhabruti UG Merit?",
+    "group": "exact",
+    "evidence": [
+      {
+        "citation_id": "ug-merit-1"
+      }
+    ]
+  },
+  {
+    "question": "Under the earlier merit scholarship rules, could I apply after my first year?",
+    "group": "history",
+    "evidence": [
+      {
+        "citation_id": "ug-merit-3"
+      }
+    ],
+    "filters": {
+      "scheme_id": "ug-merit",
+      "version": "AY 2022–23"
+    }
+  },
+  {
+    "question": "Which academic years did the old Gopabandhu guideline cover?",
+    "group": "history",
+    "evidence": [
+      {
+        "citation_id": "gopabandhu-1"
+      }
+    ],
+    "filters": {
+      "scheme_id": "gopabandhu",
+      "version": "AY 2020–21 to 2022–23"
+    }
+  },
+  {
+    "question": "What information is entered into the State Scholarship Portal before submission?",
+    "group": "exact",
+    "evidence": [
+      {
+        "citation_id": "portal-1"
+      }
+    ]
+  },
+  {
+    "question": "Does Odisha help farmers who don't own any land?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "citation_id": "cm-kisan-1"
+      }
+    ]
+  },
+  {
+    "question": "Who can receive Madhu Babu Pension Yojana?",
+    "group": "exact",
+    "evidence": [
+      {
+        "citation_id": "madhu-babu-pension-1"
+      }
+    ]
+  },
+  {
+    "question": "Does the SUBHADRA resolution describe direct payments?",
+    "group": "exact",
+    "evidence": [
+      {
+        "citation_id": "subhadra-1"
+      }
+    ]
+  },
+  {
+    "question": "Is there support with fees for a girl who wants to attend a government ITI?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "citation_id": "sudakshya-1"
+      }
+    ]
+  },
+  {
+    "question": "What triggers payments under MAMATA-PMMVY in Odisha?",
+    "group": "similar_schemes",
+    "evidence": [
+      {
+        "citation_id": "mamata-pmmvy-1"
+      }
+    ],
+    "filters": {
+      "jurisdiction": "joint"
+    }
+  },
+  {
+    "question": "Can my women's group get help with the interest on a bank loan?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "citation_id": "mission-shakti-loan-1"
+      }
+    ]
+  },
+  {
+    "question": "What is Banishree for?",
+    "group": "exact",
+    "evidence": [
+      {
+        "citation_id": "banishree-1"
+      }
+    ]
+  },
+  {
+    "question": "What help exists for higher studies after losing parental support?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "citation_id": "green-passage-1"
+      }
+    ]
+  },
+  {
+    "question": "Does Kalinga Sikhya Sathi help with education loan interest?",
+    "group": "exact",
+    "evidence": [
+      {
+        "citation_id": "kalinga-sikhya-sathi-1"
+      }
+    ]
+  },
+  {
+    "question": "Where do I look for the Odisha ST and SC department's scholarships?",
+    "group": "exact",
+    "evidence": [
+      {
+        "citation_id": "st-sc-scholarships-1"
+      }
+    ]
+  },
+  {
+    "question": "Does the GJAY health assurance arrangement require a participating hospital?",
+    "group": "exact",
+    "evidence": [
+      {
+        "citation_id": "pmjay-gjay-1"
+      }
+    ]
+  },
+  {
+    "question": "Where can I look for state food security guidance in Odisha?",
+    "group": "exact",
+    "evidence": [
+      {
+        "citation_id": "state-food-security-1"
+      }
+    ]
+  },
+  {
+    "question": "What central scheme helps households build a rural home?",
+    "group": "similar_schemes",
+    "evidence": [
+      {
+        "citation_id": "pmay-g-1"
+      }
+    ],
+    "filters": {
+      "jurisdiction": "central"
+    }
+  },
+  {
+    "question": "Is Antyodaya Gruha for rural households?",
+    "group": "exact",
+    "evidence": [
+      {
+        "citation_id": "antyodaya-gruha-1"
+      }
+    ]
+  },
+  {
+    "question": "Can the children of a registered building worker get help paying for education?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "citation_id": "nirman-shramik-1"
+      }
+    ]
+  },
+  {
+    "question": "Which housing support requires construction worker registration?",
+    "group": "similar_schemes",
+    "evidence": [
+      {
+        "citation_id": "nirman-shramik-housing-1"
+      }
+    ]
+  },
+  {
+    "question": "Can someone starting a farm business get help with capital investment?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "citation_id": "mukhyamantri-krushi-udyog-1"
+      }
+    ]
+  },
+  {
+    "question": "I have no permanent home. Which central rural housing aid should I investigate?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "citation_id": "pmay-g-1"
+      }
+    ],
+    "filters": {
+      "jurisdiction": "central"
+    }
+  },
+  {
+    "question": "What is Odisha's Niramaya program?",
+    "group": "exact",
+    "evidence": [
+      {
+        "scheme_id": "niramaya",
+        "version": "Official FAQ",
+        "url": "https://www.e-niramaya.odisha.gov.in/FAQ.html",
+        "span": "Free Medicines Distribution Scheme"
+      }
+    ]
+  },
+  {
+    "question": "Can I collect medicine at no cost after registering with a government hospital?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "scheme_id": "niramaya",
+        "version": "Official FAQ",
+        "url": "https://www.e-niramaya.odisha.gov.in/FAQ.html",
+        "span": "patients who have done registration"
+      }
+    ]
+  },
+  {
+    "question": "When did Odisha start implementing Niramaya?",
+    "group": "exact",
+    "evidence": [
+      {
+        "scheme_id": "niramaya",
+        "version": "Official FAQ",
+        "url": "https://www.e-niramaya.odisha.gov.in/FAQ.html",
+        "span": "1st May 2015"
+      }
+    ]
+  },
+  {
+    "question": "Can a 17-year-old apply for an Ujjwala 2.0 connection?",
+    "group": "exact",
+    "evidence": [
+      {
+        "scheme_id": "pmuy",
+        "version": "Ujjwala 2.0",
+        "url": "https://www.pmuy.gov.in/ujjwala2.html",
+        "span": "attained 18 years of age"
+      }
+    ]
+  },
+  {
+    "question": "Can I get subsidized cooking gas if someone in my household already has an LPG connection?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "scheme_id": "pmuy",
+        "version": "Ujjwala 2.0",
+        "url": "https://www.pmuy.gov.in/ujjwala2.html",
+        "span": "no other LPG connection"
+      }
+    ],
+    "filters": {
+      "jurisdiction": "central"
+    }
+  },
+  {
+    "question": "Which bank account proof can I submit for PMUY?",
+    "group": "exact",
+    "evidence": [
+      {
+        "scheme_id": "pmuy",
+        "version": "Ujjwala 2.0",
+        "url": "https://www.pmuy.gov.in/ujjwala2.html",
+        "span": "Passbook copy/Cancelled cheque"
+      }
+    ]
+  },
+  {
+    "question": "Does the free cooking gas connection include a stove and the first refill?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "scheme_id": "pmuy",
+        "version": "Official FAQ",
+        "url": "https://pmuy.gov.in/faq.html",
+        "span": "Free two burner stove"
+      }
+    ]
+  },
+  {
+    "question": "What is the national PM-KISAN payment amount?",
+    "group": "similar_schemes",
+    "evidence": [
+      {
+        "scheme_id": "pm-kisan",
+        "version": "Revised operational guidelines",
+        "url": "https://pmkisan.gov.in/Documents/RevisedPM-KISANOperationalGuidelines%28English%29.pdf",
+        "span": "Rs.6000/- per year"
+      }
+    ],
+    "filters": {
+      "jurisdiction": "central"
+    }
+  },
+  {
+    "question": "How many loan tranches are in PM SVANidhi?",
+    "group": "exact",
+    "evidence": [
+      {
+        "scheme_id": "pm-svanidhi",
+        "version": "May 2026 FAQ",
+        "url": "https://www.pib.gov.in/FaqDetails.aspx?ModuleId=4&NoteId=158727&id=158727&lang=1&reg=1",
+        "span": "progressive loan tranches"
+      }
+    ]
+  },
+  {
+    "question": "Is there a central microloan program for hawkers?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "scheme_id": "pm-svanidhi",
+        "version": "May 2026 FAQ",
+        "url": "https://www.pib.gov.in/FaqDetails.aspx?ModuleId=4&NoteId=158727&id=158727&lang=1&reg=1",
+        "span": "working capital loans"
+      }
+    ],
+    "filters": {
+      "jurisdiction": "central"
+    }
+  },
+  {
+    "question": "Can timely repayment earn an interest subsidy under SVANidhi?",
+    "group": "exact",
+    "evidence": [
+      {
+        "scheme_id": "pm-svanidhi",
+        "version": "May 2026 FAQ",
+        "url": "https://www.pib.gov.in/FaqDetails.aspx?ModuleId=4&NoteId=158727&id=158727&lang=1&reg=1",
+        "span": "interest subsidy of 7 percent"
+      }
+    ]
+  },
+  {
+    "question": "Which Odisha nutrition initiative addresses anaemia among adolescent girls?",
+    "group": "paraphrase",
+    "evidence": [
+      {
+        "scheme_id": "mspy",
+        "version": "Department SOP",
+        "url": "https://bhadrak.odisha.gov.in/sites/default/files/2024-01/2023122297.pdf",
+        "span": "anaemia among adolescent girls"
+      }
+    ]
+  },
+  {
+    "question": "Which Biju Patnaik sports award recognizes coaching?",
+    "group": "exact",
+    "evidence": [
+      {
+        "scheme_id": "biju-sports-award",
+        "version": "Department award guidelines",
+        "url": "https://sports.odisha.gov.in/sites/default/files/2024-07/Biju%20Patnaik%20Sports%20Award%20Guidelines_0.pdf",
+        "span": "Award for Excellence in Coaching"
+      }
+    ]
+  },
+  {
+    "question": "Under the central PMMVY rules, can the second child qualify if she is a girl?",
+    "group": "similar_schemes",
+    "evidence": [
+      {
+        "scheme_id": "pmmvy",
+        "version": "Ministry FAQ",
+        "url": "https://spniwcd.wcd.gov.in/pradhan-mantri-matru-vandana-yojna/faqs",
+        "span": "if the second child is girl"
+      }
+    ],
+    "filters": {
+      "jurisdiction": "central"
+    }
+  },
+  {
+    "question": "Does the national PMMVY eligibility list include women holding an e-Shram card?",
+    "group": "exact",
+    "evidence": [
+      {
+        "scheme_id": "pmmvy",
+        "version": "Ministry FAQ",
+        "url": "https://spniwcd.wcd.gov.in/pradhan-mantri-matru-vandana-yojna/faqs",
+        "span": "Women holding E-shram card"
+      }
+    ],
+    "filters": {
+      "jurisdiction": "central"
+    }
+  },
+  {
+    "question": "How can I renew a Canadian passport?",
+    "group": "unanswerable",
+    "evidence": []
+  },
+  {
+    "question": "What is the orbital period of Europa?",
+    "group": "unanswerable",
+    "evidence": []
+  },
+  {
+    "question": "What is the private login password for the state scholarship portal?",
+    "group": "unanswerable",
+    "evidence": []
+  },
+  {
+    "question": "Do these guidelines tell me whether my individual application has been approved?",
+    "group": "unanswerable",
+    "evidence": []
+  },
+  {
+    "question": "What is the active application deadline for Niramaya today?",
+    "group": "unanswerable",
+    "evidence": []
+  },
+  {
+    "question": "ନିରାମୟ free medicines in Odisha",
+    "group": "mixed_language",
+    "evidence": [
+      {
+        "scheme_id": "niramaya",
+        "version": "Official FAQ",
+        "url": "https://www.e-niramaya.odisha.gov.in/FAQ.html",
+        "span": "Free Medicines Distribution Scheme"
+      }
+    ]
+  },
+  {
+    "question": "ଉଜ୍ଜ୍ବଳା 2.0 LPG",
+    "group": "mixed_language",
+    "evidence": [
+      {
+        "scheme_id": "pmuy",
+        "version": "Ujjwala 2.0",
+        "url": "https://www.pmuy.gov.in/ujjwala2.html",
+        "span": "attained 18 years of age"
+      }
+    ]
+  }
+]

@@ -1,0 +1,301 @@
+[
+  {
+    "scheme_id": "ug-merit",
+    "url": "https://dhe.odisha.gov.in/sites/default/files/2024-10/Guideline%20for%20scholarship%20under%20e-medhabruti%20for%20the%20AY%202022-23_0.pdf",
+    "version": "AY 2022–23",
+    "kind": "guideline",
+    "file": "source-downloads/ug-merit-1.pdf",
+    "scheme": {
+      "department": "Odisha Higher Education"
+    }
+  },
+  {
+    "scheme_id": "gopabandhu",
+    "url": "https://dhe.odisha.gov.in/sites/default/files/2024-10/Gopabandhu%20Sikhya%20Sahayata%20Yojana%20Guideline-2020-21%2C%2021-22%2C22-23.pdf",
+    "version": "AY 2020–21 to 2022–23",
+    "kind": "guideline",
+    "file": "source-downloads/gopabandhu-2.pdf",
+    "scheme": {
+      "department": "Odisha Higher Education"
+    }
+  },
+  {
+    "scheme_id": "subhadra",
+    "url": "https://wcd.odisha.gov.in/sites/default/files/2025-07/1637%20Gazette%20Resolution%20ENGLISH_0.pdf",
+    "version": "2024 Gazette resolution",
+    "kind": "guideline",
+    "file": "source-downloads/subhadra-3.pdf",
+    "scheme": {
+      "department": "Odisha Women and Child Development"
+    }
+  },
+  {
+    "scheme_id": "mamata-pmmvy",
+    "url": "https://wcd.odisha.gov.in/en/ICDS/mamata-pmmvy",
+    "version": "Joint implementation from April 2025",
+    "kind": "scheme page",
+    "file": "source-downloads/mamata-pmmvy-4.html",
+    "scheme": {
+      "department": "Odisha Women and Child Development"
+    }
+  },
+  {
+    "scheme_id": "pmjay-gjay",
+    "url": "https://aiimsbhubaneswar.nic.in/schemes/gopabandhu-swasthya-kalyan-yojana-bsky/",
+    "version": "AIIMS Bhubaneswar scheme page",
+    "kind": "scheme page",
+    "file": "source-downloads/pmjay-gjay-5.html",
+    "scheme": {
+      "department": "Odisha Health and Family Welfare"
+    }
+  },
+  {
+    "scheme_id": "pmay-g",
+    "url": "https://rh.odisha.gov.in/aboutus.php",
+    "version": "Odisha Rural Housing portal",
+    "kind": "scheme page",
+    "file": "source-downloads/pmay-g-6.html",
+    "scheme": {
+      "department": "Ministry of Rural Development"
+    }
+  },
+  {
+    "scheme_id": "antyodaya-gruha",
+    "url": "https://rh.odisha.gov.in/aboutus.php",
+    "version": "Odisha Rural Housing portal",
+    "kind": "scheme page",
+    "file": "source-downloads/antyodaya-gruha-7.html",
+    "scheme": {
+      "department": "Odisha Panchayati Raj and Drinking Water"
+    }
+  },
+  {
+    "scheme_id": "state-food-security",
+    "url": "https://food.odisha.gov.in/en/e-bitaran-odisha/archive-rollout-phase",
+    "version": "Food Supplies department implementation guide",
+    "kind": "scheme page",
+    "file": "source-downloads/state-food-security-8.html",
+    "scheme": {
+      "department": "Odisha Food Supplies and Consumer Welfare"
+    }
+  },
+  {
+    "scheme_id": "nirman-shramik",
+    "url": "https://nirmanshramik.odisha.gov.in/website/guidelines",
+    "version": "Construction Workers Welfare Board guidelines",
+    "kind": "scheme page",
+    "file": "source-downloads/nirman-shramik-9.html",
+    "scheme": {
+      "department": "Odisha Building and Other Construction Workers Welfare Board"
+    }
+  },
+  {
+    "scheme_id": "mukhyamantri-krushi-udyog",
+    "url": "https://agri.odisha.gov.in/sites/default/files/2025-03/MKUY%20Guidelines%202024%2C%20dtd.%2012.03.2024.pdf",
+    "version": "2024 scheme guidelines",
+    "kind": "guideline",
+    "file": "source-downloads/mukhyamantri-krushi-udyog-10.pdf",
+    "scheme": {
+      "department": "Odisha Agriculture and Farmers' Empowerment"
+    }
+  },
+  {
+    "scheme_id": "sudakshya",
+    "url": "https://dtet.odisha.gov.in/en/sudakshya",
+    "version": "Directorate scheme page",
+    "kind": "scheme page",
+    "file": "source-downloads/sudakshya-11.html",
+    "scheme": {
+      "department": "Odisha Directorate of Technical Education and Training"
+    }
+  },
+  {
+    "scheme_id": "madhu-babu-pension",
+    "url": "https://ssepd.odisha.gov.in/sites/default/files/2026-03/18%20GUIDELINES%20ON%20MADHU%20BABU%20PENSION%20YOJNA%20%28MBPY%29_0.pdf",
+    "version": "Department guidelines",
+    "kind": "guideline",
+    "file": "source-downloads/madhu-babu-pension-12.pdf",
+    "scheme": {
+      "department": "Odisha Social Security and Empowerment of Persons with Disabilities"
+    }
+  },
+  {
+    "scheme_id": "niramaya",
+    "url": "https://www.e-niramaya.odisha.gov.in/FAQ.html",
+    "version": "Official FAQ",
+    "kind": "FAQ",
+    "file": "source-downloads/niramaya-13.html",
+    "scheme": {
+      "title": "Niramaya",
+      "jurisdiction": "state",
+      "category": "Health",
+      "department": "Odisha Health and Family Welfare",
+      "description": "Free medicine distribution through Odisha government facilities.",
+      "aliases": [
+        "Free Medicines Distribution Scheme"
+      ]
+    }
+  },
+  {
+    "scheme_id": "mspy",
+    "url": "https://bhadrak.odisha.gov.in/sites/default/files/2024-01/2023122297.pdf",
+    "version": "Department SOP",
+    "kind": "SOP",
+    "file": "source-downloads/mspy-14.pdf",
+    "scheme": {
+      "title": "Mukhyamantri Sampoorna Pushti Yojana",
+      "jurisdiction": "state",
+      "category": "Women and families",
+      "department": "Odisha Women and Child Development",
+      "description": "Nutrition support for specified groups of women and children.",
+      "aliases": [
+        "MSPY"
+      ]
+    }
+  },
+  {
+    "scheme_id": "biju-sports-award",
+    "url": "https://sports.odisha.gov.in/sites/default/files/2024-07/Biju%20Patnaik%20Sports%20Award%20Guidelines_0.pdf",
+    "version": "Department award guidelines",
+    "kind": "guideline",
+    "file": "source-downloads/biju-sports-award-15.pdf",
+    "scheme": {
+      "title": "Biju Patnaik Sports Award",
+      "jurisdiction": "state",
+      "category": "Sports",
+      "department": "Odisha Sports and Youth Services",
+      "description": "State awards for achievement in sports and coaching.",
+      "aliases": [
+        "Biju Patnaik Sports Awards"
+      ]
+    }
+  },
+  {
+    "scheme_id": "krishi-vidya-nidhi",
+    "url": "https://agri.odisha.gov.in/sites/default/files/2025-03/6728a6c09079e1730717376.pdf",
+    "version": "Department guidelines",
+    "kind": "guideline",
+    "file": "source-downloads/krishi-vidya-nidhi-guideline.pdf",
+    "scheme": {
+      "title": "Krishi Vidya Nidhi Yojana",
+      "jurisdiction": "state",
+      "category": "Education",
+      "department": "Odisha Agriculture and Farmers' Empowerment",
+      "description": "Scholarship guidelines listed by the Odisha Agriculture Department.",
+      "aliases": [
+        "Krishi Vidya Nidhi"
+      ]
+    }
+  },
+  {
+    "scheme_id": "pm-kisan",
+    "url": "https://pmkisan.gov.in/Documents/RevisedPM-KISANOperationalGuidelines%28English%29.pdf",
+    "version": "Revised operational guidelines",
+    "kind": "guideline",
+    "file": "source-downloads/pm-kisan-17.pdf",
+    "scheme": {
+      "title": "PM-KISAN",
+      "jurisdiction": "central",
+      "category": "Agriculture",
+      "department": "Ministry of Agriculture and Farmers Welfare",
+      "description": "Income support for covered farming families.",
+      "aliases": [
+        "Pradhan Mantri Kisan Samman Nidhi"
+      ]
+    }
+  },
+  {
+    "scheme_id": "pmuy",
+    "url": "https://www.pmuy.gov.in/ujjwala2.html",
+    "version": "Ujjwala 2.0",
+    "kind": "scheme page",
+    "file": "source-downloads/pmuy-18.html",
+    "scheme": {
+      "title": "Pradhan Mantri Ujjwala Yojana",
+      "jurisdiction": "central",
+      "category": "Household support",
+      "department": "Ministry of Petroleum and Natural Gas",
+      "description": "LPG connections for women in eligible households.",
+      "aliases": [
+        "PMUY",
+        "Ujjwala 2.0"
+      ]
+    }
+  },
+  {
+    "scheme_id": "pmuy",
+    "url": "https://pmuy.gov.in/faq.html",
+    "version": "Official FAQ",
+    "kind": "FAQ",
+    "file": "source-downloads/pmuy-19.html"
+  },
+  {
+    "scheme_id": "pm-svanidhi",
+    "url": "https://www.pib.gov.in/FaqDetails.aspx?ModuleId=4&NoteId=158727&id=158727&lang=1&reg=1",
+    "version": "May 2026 FAQ",
+    "kind": "FAQ",
+    "file": "source-downloads/pm-svanidhi-20.html",
+    "scheme": {
+      "title": "PM SVANidhi",
+      "jurisdiction": "central",
+      "category": "Livelihoods",
+      "department": "Ministry of Housing and Urban Affairs",
+      "description": "Working-capital credit for eligible street vendors.",
+      "aliases": [
+        "Prime Minister Street Vendor's AtmaNirbhar Nidhi"
+      ]
+    }
+  },
+  {
+    "scheme_id": "pm-vishwakarma",
+    "url": "https://www.dcmsme.gov.in/PMV-Ebook/PMV.pdf",
+    "version": "Scheme guidelines",
+    "kind": "guideline",
+    "file": "source-downloads/pm-vishwakarma-21.pdf",
+    "scheme": {
+      "title": "PM Vishwakarma",
+      "jurisdiction": "central",
+      "category": "Livelihoods",
+      "department": "Ministry of Micro, Small and Medium Enterprises",
+      "description": "Support for artisans and craftspeople in notified traditional trades.",
+      "aliases": [
+        "Pradhan Mantri Vishwakarma"
+      ]
+    }
+  },
+  {
+    "scheme_id": "pmmvy",
+    "url": "https://spniwcd.wcd.gov.in/pradhan-mantri-matru-vandana-yojna/faqs",
+    "version": "Ministry FAQ",
+    "kind": "FAQ",
+    "file": "source-downloads/pmmvy-22.html",
+    "scheme": {
+      "title": "Pradhan Mantri Matru Vandana Yojana",
+      "jurisdiction": "central",
+      "category": "Women and families",
+      "department": "Ministry of Women and Child Development",
+      "description": "Maternity benefits for covered pregnant and lactating women.",
+      "aliases": [
+        "PMMVY",
+        "PMMVY 2.0"
+      ]
+    }
+  },
+  {
+    "scheme_id": "pm-vishwakarma",
+    "url": "https://www.pib.gov.in/PressNoteDetails.aspx?ModuleId=3&NoteId=159998&id=159998&lang=1&reg=3",
+    "version": "PIB scheme overview",
+    "kind": "official overview",
+    "file": "source-downloads/pm-vishwakarma-pib.html",
+    "scheme": {
+      "title": "PM Vishwakarma",
+      "jurisdiction": "central",
+      "category": "Livelihoods",
+      "department": "Ministry of Micro, Small and Medium Enterprises",
+      "description": "Support for artisans and craftspeople in notified traditional trades.",
+      "aliases": [
+        "Pradhan Mantri Vishwakarma"
+      ]
+    }
+  }
+]
