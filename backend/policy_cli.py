@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 import re
+import sqlite3
 import statistics
 from pathlib import Path
 from time import perf_counter
@@ -10,7 +11,7 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from backend.ingestion import import_policy
-from backend.search import MODES, qdrant_search, rebuild
+from backend.search import MODES, publish_seed_bm25, qdrant_search, rebuild
 from backend.storage import STRATEGIES, catalog, corpus, database, initialize, lexical_search, strategy
 
 MAX_BYTES = 32_000_000
@@ -148,6 +149,8 @@ def main():
     importer.add_argument("--download", action="store_true")
     indexer = commands.add_parser("index")
     indexer.add_argument("--strategy", choices=STRATEGIES, default=strategy())
+    seed_indexer = commands.add_parser("index-seed-bm25")
+    seed_indexer.add_argument("--strategy", choices=STRATEGIES, default=strategy())
     benchmark = commands.add_parser("benchmark")
     benchmark.add_argument("questions", type=Path)
     benchmark.add_argument("--strategy", choices=STRATEGIES, default=strategy())
@@ -163,6 +166,12 @@ def main():
             initialize(db)
         with database() as db:
             print(rebuild(db, args.strategy))
+        return 0
+    if args.command == "index-seed-bm25":
+        with sqlite3.connect(":memory:") as db:
+            db.row_factory = sqlite3.Row
+            initialize(db)
+            print(publish_seed_bm25(db, args.strategy))
         return 0
     questions = json.loads(args.questions.read_text(encoding="utf-8"))
     if not questions:

@@ -1,10 +1,12 @@
 ﻿"""Qdrant search over an index rebuilt from the SQLite corpus."""
+import hashlib
 import json
 import logging
 import math
 import os
 from functools import lru_cache
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -80,24 +82,87 @@ def index_key(variant):
     return f"qdrant:{variant}"
 
 
+def seed_bm25_alias(db, variant):
+    if revision(db) != "seed":
+        raise ValueError("The managed BM25 index requires the checked-in seed catalog")
+    digest = hashlib.sha256(b"odisha-bm25-v1\n")
+    for row in corpus(db, variant):
+        digest.update(row["data"].encode("utf-8") + b"\n")
+    return f"odisha_seed_bm25_{variant}_{digest.hexdigest()[:20]}"
+
+
+def create_body_index(path):
+    request("PUT", path + "/index?wait=true", {
+        "field_name": "body",
+        "field_schema": {"type": "text", "tokenizer": "word", "lowercase": True, "scoring": True},
+    })
+
+
+def point_payload(item):
+    return {
+        **{key: item[key] for key in ("id", "scheme_id", "jurisdiction", "version")},
+        "body": "\n".join([item["title"], *item.get("aliases", []), item["topic"], item["text"]]),
+    }
+
+
+def publish_seed_bm25(db, variant):
+    alias = seed_bm25_alias(db, variant)
+    rows = list(corpus(db, variant))
+    try:
+        request("GET", f"/collections/{alias}")
+    except HTTPError as error:
+        with error:
+            if error.code != 404:
+                raise
+    else:
+        count = request("POST", f"/collections/{alias}/points/count", {"exact": True})["count"]
+        if count != len(rows):
+            raise ValueError("The published BM25 index has an unexpected point count")
+        return alias
+
+    name = f"odisha_bm25_{uuid4().hex[:16]}"
+    path = f"/collections/{name}"
+    request("PUT", path, {"vectors": {}})
+    try:
+        create_body_index(path)
+        for field in ("scheme_id", "jurisdiction", "version"):
+            request("PUT", path + "/index?wait=true", {"field_name": field, "field_schema": "keyword"})
+        for offset in range(0, len(rows), 32):
+            batch = rows[offset:offset + 32]
+            points = [
+                {"id": offset + number, "vector": {}, "payload": point_payload(json.loads(row["data"]))}
+                for number, row in enumerate(batch, 1)
+            ]
+            request("PUT", path + "/points?wait=true", {"points": points}, timeout=30)
+        count = request("POST", path + "/points/count", {"exact": True})["count"]
+        if count != len(rows):
+            raise ValueError("The new BM25 index has an unexpected point count")
+    except Exception:
+        try:
+            request("DELETE", path)
+        except (OSError, ValueError):
+            logger.warning("Could not clean up incomplete BM25 collection %s", name)
+        raise
+    request("POST", "/collections/aliases", {
+        "actions": [{"create_alias": {"collection_name": name, "alias_name": alias}}],
+    })
+    return alias
+
+
 def rebuild(db, variant):
     current = revision(db)
     rows = list(corpus(db, variant))
     name = f"odisha_{uuid4().hex[:16]}"
     path = f"/collections/{name}"
     request("PUT", path, {"vectors": {"dense": {"size": 384, "distance": "Cosine"}}})
-    request("PUT", path + "/index?wait=true", {
-        "field_name": "body",
-        "field_schema": {"type": "text", "tokenizer": "word", "lowercase": True, "scoring": True},
-    })
+    create_body_index(path)
     for offset in range(0, len(rows), 32):
-        batch = [json.loads(row["data"]) for row in rows[offset:offset + 32]]
-        texts = ["\n".join([item["title"], *item.get("aliases", []), item["topic"], item["text"]]) for item in batch]
-        vectors = embeddings(texts, "passage")
+        batch = [point_payload(json.loads(row["data"])) for row in rows[offset:offset + 32]]
+        vectors = embeddings([item["body"] for item in batch], "passage")
         points = [
             {"id": offset + number, "vector": {"dense": vector},
-             "payload": {**{key: item[key] for key in ("id", "scheme_id", "jurisdiction", "version")}, "body": text}}
-            for number, (item, text, vector) in enumerate(zip(batch, texts, vectors), 1)
+             "payload": item}
+            for number, (item, vector) in enumerate(zip(batch, vectors), 1)
         ]
         request("PUT", path + "/points?wait=true", {"points": points}, timeout=30)
     db.execute("BEGIN IMMEDIATE")
@@ -109,11 +174,15 @@ def rebuild(db, variant):
 
 
 def qdrant_search(db, question, variant, mode, filters=None, limit=5):
-    row = db.execute("SELECT value FROM settings WHERE key=?", (index_key(variant),)).fetchone()
-    index = json.loads(row[0]) if row else {}
-    if index.get("revision") != revision(db) or index.get("model") != MODEL_ID:
-        raise ValueError("Qdrant index is missing or stale")
-    path = f"/collections/{index['collection']}"
+    if mode == "bm25" and os.getenv("ODISHA_QDRANT_SEED_INDEX") == "1":
+        collection = seed_bm25_alias(db, variant)
+    else:
+        row = db.execute("SELECT value FROM settings WHERE key=?", (index_key(variant),)).fetchone()
+        index = json.loads(row[0]) if row else {}
+        if index.get("revision") != revision(db) or index.get("model") != MODEL_ID:
+            raise ValueError("Qdrant index is missing or stale")
+        collection = index["collection"]
+    path = f"/collections/{collection}"
     if mode != "bm25" and not encoder.cache_info().currsize:
         request("GET", path)
     conditions = [{"key": key, "match": {"value": value}} for key, value in (filters or {}).items()]

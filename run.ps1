@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [ValidateRange(1, 65535)][int]$FrontendPort = 3000,
-    [ValidateRange(1, 65535)][int]$BackendPort = 8000
+    [ValidateRange(1, 65535)][int]$BackendPort = 8000,
+    [switch]$SkipQdrant
 )
 
 $ErrorActionPreference = "Stop"
@@ -70,8 +71,11 @@ load_dotenv(sys.argv[1], override=False)
 url = urlsplit(os.getenv("QDRANT_URL", "http://127.0.0.1:6333"))
 print("local" if url.scheme == "http" and url.hostname in {"127.0.0.1", "localhost"} and url.port == 6333 else "configured")
 '@
-$qdrantMode = $qdrantConfig | & $python - (Join-Path $project "backend/.env")
-if ($LASTEXITCODE -ne 0) { throw "Could not read the Qdrant configuration." }
+$qdrantMode = "skip"
+if (-not $SkipQdrant) {
+    $qdrantMode = $qdrantConfig | & $python - (Join-Path $project "backend/.env")
+    if ($LASTEXITCODE -ne 0) { throw "Could not read the Qdrant configuration." }
+}
 if ($qdrantMode -eq "local" -and 6333 -in @($FrontendPort, $BackendPort)) {
     throw "Port 6333 is reserved for local Qdrant. Choose a different app port."
 }
@@ -82,6 +86,7 @@ $processes = @()
 $startedDocker = $false
 $compose = Join-Path $project "compose.yaml"
 $oldBackendUrl = $env:BACKEND_URL
+$oldSearchMode = $env:ODISHA_SEARCH_MODE
 $oldFrontendDist = $env:ODISHA_FRONTEND_DIST_DIR
 $oldQdrantHost = $env:QDRANT__SERVICE__HOST
 $oldQdrantPort = $env:QDRANT__SERVICE__HTTP_PORT
@@ -131,8 +136,11 @@ try {
                 Wait-Ready "Qdrant" $qdrantHealth $null 30
             }
         }
-    } else {
+    } elseif ($qdrantMode -eq "configured") {
         Write-Host "Using the Qdrant service configured in QDRANT_URL."
+    } else {
+        $env:ODISHA_SEARCH_MODE = "sqlite"
+        Write-Host "Using SQLite policy search."
     }
 
     $env:BACKEND_URL = "http://127.0.0.1:$BackendPort"
@@ -172,6 +180,7 @@ try {
         & $docker.Source compose -f $compose stop qdrant
     }
     $env:BACKEND_URL = $oldBackendUrl
+    $env:ODISHA_SEARCH_MODE = $oldSearchMode
     $env:ODISHA_FRONTEND_DIST_DIR = $oldFrontendDist
     $env:QDRANT__SERVICE__HOST = $oldQdrantHost
     $env:QDRANT__SERVICE__HTTP_PORT = $oldQdrantPort

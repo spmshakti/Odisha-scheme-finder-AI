@@ -4,6 +4,21 @@ A FastAPI and Next.js project inspired by CivicLens. Find Odisha government sche
 
 ## Run locally on Windows
 
+### Start from a fresh clone without API keys
+
+Install Python 3.12 and Node.js 22, then run the following from the repository root:
+
+```powershell
+python -m venv backend/.venv-local
+.\backend\.venv-local\Scripts\python.exe -m pip install -r backend/requirements.txt
+npm.cmd --prefix frontend ci
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 -SkipQdrant
+```
+
+Open http://127.0.0.1:3000. The checked-in catalog is loaded into SQLite automatically. Browsing, keyword search, district selection, profile matching, and official source links work without credentials or Docker.
+
+### Start with local Qdrant
+
 After installing the dependencies below, start the app from the repository root with one command:
 
 ```powershell
@@ -14,7 +29,7 @@ Open http://127.0.0.1:3000. The launcher starts FastAPI and Next.js and reuses a
 
 Press Ctrl+C to stop the services the launcher started. The launcher prints the log directory and accepts `-FrontendPort` and `-BackendPort` if the defaults are occupied.
 
-### Install dependencies or run the services manually
+### Run the services manually
 
 Use a standard Windows installation of Python 3.10+ with pip and Node.js 22 or newer. From the project root in PowerShell:
 
@@ -33,6 +48,38 @@ npm.cmd run dev
 ```
 
 Open http://localhost:3000 for the application and http://127.0.0.1:8000/docs for the API. Next.js proxies requests to FastAPI. Set `BACKEND_URL` in the frontend terminal to override the default API origin.
+
+## Environment variables
+
+Copy [backend/.env.example](backend/.env.example) to `backend/.env` if you want to enable additional services locally. The backend reads it on startup. Keep actual credentials in that ignored file or the hosting provider's environment settings.
+
+| Variable | Where it is used | What it enables |
+| --- | --- | --- |
+| `TAVILY_API_KEY` | Backend | Live web search through Tavily MCP. Without a key, catalog search continues. |
+| `GROQ_API_KEY` | Backend | AI summaries. Without a key, the app shows excerpts and links. |
+| `QDRANT_URL`, `QDRANT_API_KEY` | Backend | Hosted Qdrant endpoint and read credential. Local Qdrant defaults to port 6333 and does not require a key. SQLite handles policy search if Qdrant is unavailable. |
+| `ODISHA_SEARCH_MODE`, `ODISHA_QDRANT_SEED_INDEX` | Backend | Use `bm25` and `1` together for the hosted seed index. Local hybrid search uses the existing index command. |
+| `BACKEND_URL` | Next.js build environment | Public FastAPI origin for the `/api` rewrite. Defaults to local FastAPI. |
+
+## Deploy the public demo
+
+GitHub stores the source and runs CI/CD. Vercel serves the public Next.js URL, Render runs FastAPI, and Qdrant Cloud stores the policy index. Visitors can browse and search without creating API accounts. The deployed backend uses the checked-in seed catalog. Render Free can take about a minute to wake up. A dormant free Qdrant cluster can require reactivation and republishing the index.
+
+1. Create a Qdrant Cloud cluster that supports Qdrant 1.20 or newer. Use a read-only database key for Render and a separate database key with write access for the production indexing job.
+2. In Render, create a Blueprint connected to this GitHub repository using [render.yaml](render.yaml). Enter the cluster URL and read-only key, and enter the Tavily and Groq API keys. Note the Render service ID and HTTPS origin. The Blueprint disables Render's independent auto-deploy trigger.
+3. Create a Vercel Next.js project with root directory `frontend` and Node.js 22. Set the production `BACKEND_URL` to the Render HTTPS origin. The project's Vercel config disables Git-triggered deployments. Note the Vercel organization ID, project ID, and production origin.
+4. In GitHub, add the repository variable `PRODUCTION_ENABLED=true` after all three services are configured. Create a `production` environment and enter its variables and secrets:
+
+   | Kind | Names |
+   | --- | --- |
+   | Variables | `QDRANT_URL`, `RENDER_SERVICE_ID`, `RENDER_URL`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_URL` |
+   | Secrets | `QDRANT_INDEX_API_KEY`, `RENDER_API_KEY`, `VERCEL_TOKEN` |
+
+   Use full HTTPS origins for the three URL variables. Keep Tavily and Groq credentials in Render only.
+
+5. Run **CI and production deployment** from GitHub Actions on `main`. Subsequent passing pushes to `main` publish or reuse the matching Qdrant index, deploy the tested commit to Render, and deploy Next.js to the same production Vercel URL. Pull requests run checks without production credentials. The pipeline checks Qdrant retrieval and the frontend's search stream. To verify the optional provider features for a first release, run `python scripts/smoke_demo.py <vercel-origin> --frontend --require-providers`.
+
+The production index is published from a freshly seeded catalog by `python -m backend.policy_cli index-seed-bm25`. The backend resolves it by catalog content, so Render restarts do not require rebuilding the index. Local imports and local hybrid vectors are independent of this hosted index.
 
 ## Enable live web search with Tavily MCP
 
