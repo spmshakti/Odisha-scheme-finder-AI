@@ -27,7 +27,7 @@ export type SchemeMatch = {
   findings: { label: string; passed: boolean | null; citation: { url: string } }[];
 };
 
-export function DiscoveryForm({ busy, chatOpen, questionInput, submittedQuestion, answer, matches, onSubmit, onEdit, onEditSearch, onStatus, hasStatus }: {
+export function DiscoveryForm({ busy, chatOpen, questionInput, submittedQuestion, answer, matches, onSubmit, onEdit, onEditSearch }: {
   busy: boolean;
   chatOpen: boolean;
   questionInput: ReactNode;
@@ -37,8 +37,6 @@ export function DiscoveryForm({ busy, chatOpen, questionInput, submittedQuestion
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onEdit: () => void;
   onEditSearch: () => void;
-  onStatus: (id: string) => void;
-  hasStatus: (id: string) => boolean;
 }) {
   const relevantMatches = matches?.filter((match) => match.relevant).slice(0, 5) ?? [];
   const reducedMotion = useReducedMotion();
@@ -94,7 +92,6 @@ export function DiscoveryForm({ busy, chatOpen, questionInput, submittedQuestion
               <a className={match.application_url ? undefined : "official-link"} href={match.url}>
                 Official guidelines <ExternalLink size={15} aria-hidden="true" />
               </a>
-              {hasStatus(match.id) && <Button type="button" disabled={busy} onClick={() => onStatus(match.id)}>Check application status</Button>}
             </div>
             {match.findings.length > 0 && <details>
               <summary>See checked criteria</summary>

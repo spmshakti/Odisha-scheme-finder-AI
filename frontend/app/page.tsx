@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { AssistantRuntimeProvider, ThreadPrimitive, useExternalStoreRuntime, type ThreadMessageLike } from "@assistant-ui/react";
-import { ArrowDown, ArrowUpRight, BookOpen, CircleAlert, FileCheck2, Landmark, Search, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUpRight, BookOpen, CircleAlert, Landmark, LayoutGrid, Search, Sparkles } from "lucide-react";
 import { animate, useReducedMotion } from "motion/react";
 import { Alert, Button, Card, Textarea } from "../components/ui";
 import { Bubble, BubbleContent, Message, MessageContent } from "../components/ui/message";
@@ -14,16 +14,10 @@ import { VoiceInput } from "../components/voice-input";
 import { RefinementChat, searchDetails, type RefinementProfile } from "../components/refinement-chat";
 import { failureLabel, type SearchFailure, type SearchStep } from "../components/search-progress";
 
-const scholarshipPortal = "https://scholarship.odisha.gov.in/";
 const starterQuestions = ["Help paying for college", "Support for farmers", "SUBHADRA eligibility"];
-const statusSchemes = [
-  { id: "ug-merit", title: "e-Medhabruti UG Merit" },
-  { id: "gopabandhu", title: "Gopabandhu Sikhya Sahayata Yojana" },
-] as const;
-type StatusScheme = (typeof statusSchemes)[number]["id"];
 type Source = { id: string; title: string; version: string; url: string };
 type Scheme = Source & { description: string; category?: string; application_url?: string };
-type Passage = Source & { topic: string; text: string; page?: number | null };
+type Passage = Source & { topic: string; text: string; page?: number | null; source?: "web" };
 const answerLabels = {
   generated: "AI-assisted answer",
   retrieval: "Matching policy passages",
@@ -35,50 +29,18 @@ const searchLabels = {
   bm25: "Sources ranked by keyword relevance",
   keyword: "Sources matched by keywords",
 };
-type Answer = { search_mode: keyof typeof searchLabels; answer: string; mode: keyof typeof answerLabels; citations: Passage[]; application_window?: ApplicationWindow };
+type Answer = { search_mode: keyof typeof searchLabels; answer: string; mode: keyof typeof answerLabels; citations: Passage[]; web_search?: "completed" | "unavailable" };
 type SearchReport = { input_mode: "combined" | "profile" | "question"; passage_count: number; failures?: SearchFailure[] };
 type DiscoveryResult = { answer: Answer; schemes: SchemeMatch[]; search: SearchReport };
 type DiscoveryEvent = SearchStep | { type: "result"; result: DiscoveryResult };
 type SearchTurn = { id: number; text: string; district: string; profile: object | null };
 type CompletedTurn = SearchTurn & { answer: Answer; schemes: string[] };
 const inputLabels = { combined: "Question and profile", profile: "Profile only", question: "Question only" };
-type ApplicationWindow = {
-  status: "open" | "upcoming" | "closed" | "unverified";
-  academic_year: string;
-  application_type: "fresh" | "renewal";
-  checked_at: string;
-  opens_on: string | null;
-  closes_on: string | null;
-  source_url: string;
-  source_title: string | null;
-  reason: string;
-};
-type Tool = "discover" | "browse" | "status";
+type Tool = "discover" | "browse";
 const tools = [
   ["discover", "Search", Search],
-  ["browse", "Browse all schemes", Search],
+  ["browse", "Browse all schemes", LayoutGrid],
 ] as const;
-
-function WindowResult({ result }: { result: ApplicationWindow }) {
-  const labels = {
-    open: "Open",
-    upcoming: "Upcoming",
-    closed: "Closed",
-    unverified: "Unverified",
-  };
-  return <Card className="result window-result" aria-live="polite">
-    <h3>Application status</h3>
-    <p><strong className={`status-label status-label--${result.status}`}>{labels[result.status]}</strong> AY {result.academic_year} · {result.application_type === "fresh" ? "Fresh application" : "Renewal"}</p>
-    {result.opens_on && result.closes_on && <p>{result.opens_on} to {result.closes_on}</p>}
-    {result.status === "unverified" && <p>We couldn’t verify the current application window.</p>}
-    <p>{result.reason}</p>
-    <p>Checked {new Date(result.checked_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p>
-    <div className="source-actions">
-      <a href={result.source_url}>{result.source_title ?? "Official notice archive"}</a>
-      {result.status === "unverified" && <a href={scholarshipPortal}>Odisha State Scholarship Portal</a>}
-    </div>
-  </Card>;
-}
 
 function searchPrompt(turn: SearchTurn) {
   return turn.text || (turn.district ? `Find schemes in ${turn.district}` : "Find schemes for my profile");
@@ -120,11 +82,10 @@ function ChatReply({ text, revealed, onReveal }: { text: string; revealed: boole
 
 function AssistantProgress({ stage }: { stage: SearchStep["stage"] }) {
   const drafting = stage === "generate";
-  const checking = stage === "notices";
-  const Icon = drafting ? Sparkles : checking ? FileCheck2 : Search;
+  const Icon = drafting ? Sparkles : Search;
   return <div className="chat-reply chat-reply--pending" role="status" aria-atomic="true">
     <span className="assistant-emblem" aria-hidden="true"><Icon size={19} /></span>
-    <span>{drafting ? "Drafting an answer from policy sources" : checking ? "Checking official notices" : "Finding policy sources"}</span>
+    <span>{drafting ? "Drafting a cited answer" : stage === "web" ? "Searching the live web" : "Finding policy sources"}</span>
     <span className="chat-thinking" aria-hidden="true"><i /><i /><i /></span>
   </div>;
 }
@@ -189,9 +150,6 @@ export default function Home() {
   const [replyShown, setReplyShown] = useState(false);
   const [searchReport, setSearchReport] = useState<SearchReport>();
   const [check, setCheck] = useState<SchemeMatch[]>();
-  const [windowStatus, setWindowStatus] = useState<ApplicationWindow>();
-  const [statusScheme, setStatusScheme] = useState<StatusScheme>("ug-merit");
-  const [applicationType, setApplicationType] = useState<ApplicationWindow["application_type"]>("fresh");
   const [schemes, setSchemes] = useState<Scheme[]>();
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [schemeSearch, setSchemeSearch] = useState("");
@@ -277,7 +235,8 @@ export default function Home() {
     }
     const context = mode === "new" ? [] : [...history];
     if (mode === "follow-up" && submittedSearch && answer) {
-      const schemes = answer.citations.length ? answer.citations : (check ?? []).filter((item) => item.relevant);
+      const catalogCitations = answer.citations.filter((item) => item.source !== "web");
+      const schemes = catalogCitations.length ? catalogCitations : (check ?? []).filter((item) => item.relevant);
       context.push({ ...submittedSearch, answer, schemes: [...new Set(schemes.map((item) => item.title))].slice(0, 3) });
     }
     const recent = context.slice(-3);
@@ -321,75 +280,52 @@ export default function Home() {
     }
   }
 
-  function selectStatusScheme(scheme: StatusScheme) {
-    setStatusScheme(scheme);
-    setWindowStatus(undefined);
-    setErrors((previous) => ({ ...previous, status: false }));
-  }
-
-  function openStatus(id: string) {
-    const scheme = statusSchemes.find((item) => item.id === id);
-    if (!scheme) return;
-    selectStatusScheme(scheme.id);
-    setApplicationType("fresh");
-    setTool("status");
-    requestAnimationFrame(() => document.getElementById("status-heading")?.focus());
-  }
-
-  async function lookupWindow(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const query = new URLSearchParams({ application_type: applicationType });
-    setPending("status");
-    setWindowStatus(undefined);
-    setErrors((previous) => ({ ...previous, status: false }));
-    try {
-      setWindowStatus(await api<ApplicationWindow>(`/schemes/${statusScheme}/application-window?${query}`));
-    } catch {
-      setErrors((previous) => ({ ...previous, status: true }));
-    } finally {
-      setPending(undefined);
-    }
-  }
-
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="site-header">
       <div className="header-inner">
         <strong className="brand"><span className="brand-icon"><Landmark aria-hidden="true" /></span>Odisha Scheme Finder</strong>
+        <nav className="tool-nav" aria-label="Scheme finder tools">
+          {tools.map(([id, label, Icon]) =>
+            <Button variant="ghost" type="button" key={id} aria-pressed={tool === id} onClick={() => {
+              if (tool !== id && id === "browse") setErrors((previous) => ({ ...previous, [id]: false }));
+              setTool(id);
+            }}><Icon size={17} aria-hidden="true" />{label}</Button>
+          )}
+        </nav>
         <ThemeToggle />
       </div>
     </header>
     <main id="main" tabIndex={-1}>
-      <nav className="tool-nav" aria-label="Scheme finder tools">
-        {tools.map(([id, label, Icon]) =>
-          <Button variant="ghost" type="button" key={id} aria-pressed={tool === id} onClick={() => {
-            if (tool !== id && id === "browse") setErrors((previous) => ({ ...previous, [id]: false }));
-            setTool(id);
-          }}><span className="tool-nav-icon"><Icon size={18} aria-hidden="true" /></span>{label}</Button>
-        )}
-      </nav>
       {tool === "discover" && <section className="scheme-landing" aria-labelledby="landing-heading">
-        <h1 id="landing-heading">Find government schemes in Odisha</h1>
-        <p>Explore benefits and services from the Odisha government. Get help finding schemes that fit your needs, with links to official guidelines and application portals.</p>
-        <a href="#scheme-search" className="button button--primary" onClick={(event) => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          const target = document.getElementById("scheme-search");
-          if (!target) return;
-          event.preventDefault();
-          document.getElementById("discover-heading")?.focus({ preventScroll: true });
-          const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          target.scrollIntoView({ block: "start", behavior: reducedMotion ? "instant" : "smooth" });
-        }}>Find schemes <ArrowDown size={17} aria-hidden="true" /></a>
+        <div className="landing-copy">
+          <h1 id="landing-heading">Find the right scheme <span>in Odisha.</span></h1>
+          <p>Explore government benefits for education, farming, housing, and more. Find official guidelines and application links in one place.</p>
+          <a href="#scheme-search" className="button button--primary" onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            const target = document.getElementById("scheme-search");
+            if (!target) return;
+            event.preventDefault();
+            document.getElementById("question")?.focus({ preventScroll: true });
+            const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            target.scrollIntoView({ block: "start", behavior: reducedMotion ? "instant" : "smooth" });
+          }}>Start searching <ArrowDown size={17} aria-hidden="true" /></a>
+        </div>
+        <div className="landing-orbit" aria-hidden="true">
+          <div className="landing-orbit-ring landing-orbit-ring--outer" />
+          <div className="landing-orbit-ring landing-orbit-ring--inner" />
+          <div className="landing-orbit-core" />
+        </div>
       </section>}
       <Card id={tool === "discover" ? "scheme-search" : undefined} className="panel">
-        {tool !== "discover" && errors[tool] && <Alert>
+        {tool === "browse" && errors.browse && <Alert>
           <CircleAlert size={19} aria-hidden="true" />
           <div>
             <p>The scheme finder couldn’t load this information. Please try again.</p>
-            {tool === "browse" && <Button type="button" className="catalog-retry" onClick={() => {
-              setErrors((previous) => ({ ...previous, [tool]: false }));
+            <Button type="button" className="catalog-retry" onClick={() => {
+              setErrors((previous) => ({ ...previous, browse: false }));
               setCatalogAttempt((attempt) => attempt + 1);
-            }}>Retry catalog</Button>}
+            }}>Retry catalog</Button>
           </div>
         </Alert>}
         {tool === "discover" && <AssistantRuntimeProvider runtime={runtime}><DiscoveryForm
@@ -398,8 +334,6 @@ export default function Home() {
           onEditSearch={() => {
             document.getElementById("question")?.focus();
           }}
-          onStatus={openStatus}
-          hasStatus={(id) => statusSchemes.some((scheme) => scheme.id === id)}
           matches={replyShown ? check : undefined}
           submittedQuestion={<>
             {history.length > 0 && <details className="search-report conversation-history">
@@ -428,7 +362,6 @@ export default function Home() {
             if (questionError) setQuestionError("");
           }}
           questionInput={<div className="search-composer">
-            <DistrictPicker value={district} disabled={pending === "discover"} onChange={setDistrict} />
             <div className="question-editor">
             <label htmlFor="question">What help do you need?</label>
             <div className="question-field">
@@ -462,6 +395,7 @@ export default function Home() {
               }}>{example}</Button>)}
             </div>}
             </div>
+            <DistrictPicker value={district} disabled={pending === "discover"} onChange={setDistrict} />
           </div>}
           answer={pending === "discover" ? <AssistantProgress stage={stage} /> : errors.discover ? <Alert className="chat-search-error">
             <div>
@@ -483,16 +417,17 @@ export default function Home() {
               {answer.mode === "generated"
                 ? <ChatReply text={answer.answer} revealed={replyShown} onReveal={setReplyShown} />
                 : <p>{answer.answer}</p>}
+              {answer.web_search === "unavailable" && <p className="hint">Live web search was unavailable. Showing the catalog response.</p>}
               {replyShown && answer.citations.length > 0 && <div className="answer-sources">
-                <ul className="policy-links" aria-label="Official sources">
+                <ul className="policy-links" aria-label="Answer sources">
                   {answer.citations.map((item) => <li key={item.id}>
                     <a href={item.page ? item.url.split("#")[0] + "#page=" + item.page : item.url}>
-                      {item.title}{item.page ? <> · Page {item.page}</> : null}<ArrowUpRight size={14} aria-hidden="true" />
+                      {item.title}{item.source === "web" ? " · Web" : null}{item.page ? <> · Page {item.page}</> : null}<ArrowUpRight size={14} aria-hidden="true" />
                     </a>
                   </li>)}
                 </ul>
                 <details>
-                  <summary>Read policy excerpts</summary>
+                  <summary>Read source excerpts</summary>
                   {answer.citations.map((item) => <Card as="article" className="citation" key={item.id}>
                     <h3>{item.topic}</h3>
                     <p className="hint">{item.title} · {item.version}</p>
@@ -530,7 +465,6 @@ export default function Home() {
               }}>Ask a follow-up</Button>)}
             </BubbleContent>
             </Bubble></MessageContent></Message>
-            {replyShown && answer.application_window && <WindowResult result={answer.application_window} />}
             {replyShown && searchReport && <details className="search-report search-diagnostics">
               <summary>Search details</summary>
               <dl>
@@ -545,33 +479,6 @@ export default function Home() {
             </details>}
           </>}
         /></AssistantRuntimeProvider>}
-        {tool === "status" && <>
-          <h1 id="status-heading" className="tool-title" tabIndex={-1}>Check application dates</h1>
-          <p className="hint">Available for e-Medhabruti UG Merit and Gopabandhu.</p>
-          <form onSubmit={lookupWindow} className="check-form">
-            <label>Scheme
-              <select name="scheme" disabled={pending === "status"} value={statusScheme} onChange={(event) => {
-                const scheme = statusSchemes.find(({ id }) => id === event.target.value);
-                if (scheme) selectStatusScheme(scheme.id);
-              }}>
-                {statusSchemes.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
-              </select>
-            </label>
-            <label>Application type
-              <select name="application_type" disabled={pending === "status"} value={applicationType} onChange={(event) => {
-                setApplicationType(event.target.value === "renewal" ? "renewal" : "fresh");
-                setWindowStatus(undefined);
-                setErrors((previous) => ({ ...previous, status: false }));
-              }}>
-                <option value="fresh">Fresh application</option>
-                <option value="renewal">Renewal</option>
-              </select>
-            </label>
-            <Button variant="primary" type="submit" disabled={!!pending}>Check latest status</Button>
-          </form>
-          {pending === "status" && <p className="hint" role="status">Checking notices…</p>}
-          {windowStatus && <WindowResult result={windowStatus} />}
-        </>}
         {tool === "browse" && <>
           <h1 className="tool-title">Browse all schemes</h1>
           {!schemes && !errors.browse && <p role="status">Loading schemes…</p>}
@@ -588,19 +495,17 @@ export default function Home() {
           </div>}
           {matchingSchemes?.length === 0 && <p role="status">No schemes match your search and category.</p>}
           {!!matchingSchemes?.length && <p className="hint" role="status">{matchingSchemes.length} {matchingSchemes.length === 1 ? "scheme" : "schemes"}</p>}
-          <div className="catalog-grid">{matchingSchemes?.map((item) => {
-            const statusOption = statusSchemes.find(({ id }) => id === item.id);
-            return <Card as="article" className="scheme-card" key={item.id}>
+          <div className="catalog-grid">{matchingSchemes?.map((item) => (
+            <Card as="article" className="scheme-card" key={item.id}>
               <h3>{item.title}</h3>
               <p className="hint">{item.category}</p>
               <p>{item.description}</p>
               <div className="source-actions">
                 <a href={item.url}>Official guideline · {item.version}</a>
                 {item.application_url && <a href={item.application_url}>Official application portal</a>}
-                {statusOption && <Button type="button" disabled={pending === "status"} onClick={() => openStatus(statusOption.id)}>Check application status</Button>}
               </div>
-            </Card>;
-          })}</div>
+            </Card>
+          ))}</div>
           {applicationGuide && <p className="hint"><a href={applicationGuide.url}>How to apply for scholarships on the state portal</a></p>}
           <SchemeDirectories />
         </>}

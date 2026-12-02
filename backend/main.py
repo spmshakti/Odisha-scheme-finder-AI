@@ -1,5 +1,6 @@
 import json
 import os
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -9,16 +10,16 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 
-from backend.application_windows import (
-    ApplicationType, ApplicationWindow, Scheme, check_application_window, requested_window_parameters, window_requested,
-)
+from backend.mcp_client import server_enabled
 from backend.rag import answer_question
 from backend.search import search
 from backend.storage import catalog, database, initialize
 from backend.scheme_check import SchemeProfile, check_schemes, demographic_context, profile_search_context, ug_merit_findings
+from backend.web_search import search_web
 
 load_dotenv(Path(__file__).with_name(".env"), override=False)
 app = FastAPI(title="Odisha Scholarship Finder")
+web_search_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="tavily")
 
 
 class EvidenceFilters(BaseModel):
@@ -90,13 +91,28 @@ def search_policies(question, filters):
 
 
 def question_response(question, filters=None):
+    web_search = start_web_search(question)
     evidence, mode, _ = search_policies(question, filters)
-    answer = answer_question(question, evidence)
+    web_passages = finish_web_search(web_search)
+    answer = answer_question(question, evidence, web_evidence=web_passages or ())
     answer["search_mode"] = mode
-    window = window_requested(question)
-    if window:
-        answer["application_window"] = window
+    if web_search:
+        answer["web_search"] = "unavailable" if web_passages is None else "completed"
     return answer
+
+
+def start_web_search(query):
+    return web_search_pool.submit(search_web, query) if query and server_enabled("tavily") else None
+
+
+def finish_web_search(future):
+    if future is None:
+        return None
+    try:
+        return future.result(timeout=10)
+    except FutureTimeout:
+        future.cancel()
+        return None
 
 
 @app.post("/discover")
@@ -129,6 +145,10 @@ def discovery_events(request: DiscoveryRequest):
     failures = []
     demographic_terms = demographic_context(request.profile) if request.profile else ""
     retrieval_query = " ".join(part for part in (request.question, profile_context, district_context, demographic_terms, earlier) if part)
+    web_search = None
+    if request.question:
+        web_context = " ".join(request.follow_up.schemes) if request.follow_up else ""
+        web_search = start_web_search(" ".join(part for part in (web_context[:100], district_context, request.question) if part))
     evidence, search_mode, fallback = search_policies(retrieval_query, request.filters)
     if fallback:
         failure = {"stage": "semantic", "kind": "unavailable"}
@@ -137,21 +157,26 @@ def discovery_events(request: DiscoveryRequest):
         yield {"type": "progress", "stage": "keyword"}
     else:
         yield {"type": "progress", "stage": "keyword" if search_mode == "keyword" else "semantic"}
-    if evidence:
-        yield {"type": "progress", "stage": "generate" if has_model else "sources", "count": len(evidence)}
+    web_passages = None
+    if web_search:
+        yield {"type": "progress", "stage": "web"}
+        web_passages = finish_web_search(web_search)
+        if web_passages is None:
+            failure = {"stage": "web", "kind": "unavailable"}
+            failures.append(failure)
+            yield {"type": "progress", "stage": "web", "failure": failure}
+    passage_count = len(evidence) + len(web_passages or ())
+    if passage_count:
+        yield {"type": "progress", "stage": "generate" if has_model else "sources", "count": passage_count}
     errors = []
-    answer = answer_question(question, evidence, on_failure=errors.append)
+    answer = answer_question(question, evidence, web_evidence=web_passages or (), on_failure=errors.append)
     if errors:
         failure = {"stage": "generate", **errors[0]}
         failures.append(failure)
         yield {"type": "progress", "stage": "generate", "failure": failure}
-        yield {"type": "progress", "stage": "sources", "count": len(evidence)}
-    window_parameters = requested_window_parameters(request.question) if request.question else None
-    if not window_parameters and request.question and request.follow_up:
-        window_parameters = requested_window_parameters(" ".join([request.question, *request.follow_up.schemes]))
-    if window_parameters:
-        yield {"type": "progress", "stage": "notices"}
-        answer["application_window"] = check_application_window(*window_parameters)
+        yield {"type": "progress", "stage": "sources", "count": passage_count}
+    if web_search:
+        answer["web_search"] = "unavailable" if web_passages is None else "completed"
     answer["search_mode"] = search_mode
     yield {"type": "progress", "stage": "match"}
     policy_matches = [item["scheme_id"] for item in evidence]
@@ -160,15 +185,10 @@ def discovery_events(request: DiscoveryRequest):
         "schemes": check_schemes(request.profile, policy_matches),
         "search": {
             "input_mode": "combined" if request.question and request.profile else "profile" if request.profile else "question",
-            "passage_count": len(evidence),
+            "passage_count": passage_count,
             "failures": failures,
         },
     }}
-
-
-@app.get("/schemes/{scheme_id}/application-window")
-def application_window(scheme_id: Scheme, application_type: ApplicationType = "fresh") -> ApplicationWindow:
-    return check_application_window(scheme_id, application_type)
 
 
 @app.post("/schemes/ug-merit/check")

@@ -1,5 +1,7 @@
 ﻿import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/space-grotesk";
 import "./globals.css";
 
 export const metadata: Metadata = {

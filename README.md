@@ -1,8 +1,20 @@
 ﻿# Odisha Scholarship Finder
 
-A FastAPI and Next.js project inspired by CivicLens. Find Odisha government schemes, ask source-linked questions, check supported scholarship application windows, or see which catalog schemes fit your profile.
+A FastAPI and Next.js project inspired by CivicLens. Find Odisha government schemes, ask source-linked questions, or see which catalog schemes fit your profile.
 
 ## Run locally on Windows
+
+After installing the dependencies below, start the app from the repository root with one command:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
+```
+
+Open http://127.0.0.1:3000. The launcher starts FastAPI and Next.js and reuses an available local Qdrant service. Otherwise it starts the native Qdrant executable with the existing storage directory, or uses Docker Compose if the executable is absent. If you set a separate `QDRANT_URL`, FastAPI uses that service. Tavily MCP runs remotely, and FastAPI reads its key from `backend/.env` or the environment.
+
+Press Ctrl+C to stop the services the launcher started. The launcher prints the log directory and accepts `-FrontendPort` and `-BackendPort` if the defaults are occupied.
+
+### Install dependencies or run the services manually
 
 Use a standard Windows installation of Python 3.10+ with pip and Node.js 22 or newer. From the project root in PowerShell:
 
@@ -21,6 +33,25 @@ npm.cmd run dev
 ```
 
 Open http://localhost:3000 for the application and http://127.0.0.1:8000/docs for the API. Next.js proxies requests to FastAPI. Set `BACKEND_URL` in the frontend terminal to override the default API origin.
+
+## Enable live web search with Tavily MCP
+
+Set `TAVILY_API_KEY` in `backend/.env` or in the backend terminal and restart FastAPI. The backend connects to [Tavily's hosted MCP server](https://github.com/tavily-ai/tavily-mcp) over Streamable HTTP. Keep the key on the server.
+
+Each submitted text question runs live web search alongside catalog retrieval. Tavily receives the question and, when available, the selected district and recent scheme names. Structured profile fields stay out of the web query. The catalog still supplies scheme matches and accepts the API's evidence filters. The app can show linked web excerpts without Groq. When Groq is configured, it can use both web and catalog evidence for cited answers. If Tavily is unavailable, search falls back to the catalog.
+
+## Register another MCP server
+
+Add an entry inside `mcpServers` in [backend/mcp_servers.json](backend/mcp_servers.json). Use the server's Streamable HTTP URL or its local stdio launch command.
+
+```json
+"my-remote": {"url": "https://example.com/mcp", "bearer_token_env": "MY_MCP_TOKEN"},
+"my-local": {"command": "python", "args": ["-m", "your_server"], "env": ["MY_LOCAL_TOKEN"]}
+```
+
+Keep credentials in `backend/.env`. Omit `bearer_token_env` for an unauthenticated HTTP server and `env` when a local tool needs no additional environment variables. Local commands run from the project root. Restart FastAPI after editing the config.
+
+With the backend virtual environment active, run `python -m backend.mcp_client my-remote` to list the server's tools. From async backend code, import `call_tool` from `backend.mcp_client` and use `await call_tool("my-remote", "tool_name", {"query": "..."})`. The config registers the connection. A search, extraction, or other app workflow still decides when to call the tool and how to use its output.
 
 ## Enable generated answers
 
@@ -83,32 +114,14 @@ Choose **Ask a follow-up** to use recent questions and the previous result's sch
 
 The Search tab has a compact map and dropdown for all 30 districts. Select a district with either control to add location context and reveal its official portal and any catalogued local resources. See the [district data attribution](frontend/data/odisha-districts.LICENSE.md) for the map sources and license.
 
-## Policy sections and application status
+## Policy sections
 
 Retrieval ranks the active chunk strategy and the original curated passages. The UG Merit checker continues to cite the curated evidence associated with its historical rules.
-
-The **Check application status** button on e-Medhabruti UG Merit and Gopabandhu cards opens the notice checker. Select fresh or renewal applications. The checker looks for explicit student submission dates in the first two pages of the Higher Education Department's public notice archive and the first ten pages of matching text-readable PDFs. It uses India time and defaults to the academic year beginning in July. Ambiguous notices, inaccessible documents, and results without explicit dates return **unverified**. The response includes the official source and the time the check ran.
-
-Try “What marks do I need for UG Merit, and can I apply now?” to see the policy passages and the live status in one response. Use the dedicated tab to check a specific application type.
-
-## Use the MCP tool locally
-
-Configure a compatible MCP client to launch the project Python interpreter with `-m backend.mcp_server` from the repository root. For clients that accept a working directory, use these server settings and adjust both paths to your checkout.
-
-```json
-{
-  "command": "D:/odisha-scholarship-finder/backend/.venv-win/Scripts/python.exe",
-  "args": ["-m", "backend.mcp_server"],
-  "cwd": "D:/odisha-scholarship-finder"
-}
-```
-
-The stdio server exposes `check_application_window` with `scheme_id` (`ug-merit` or `gopabandhu`) and optional `application_type` (`fresh` or `renewal`). The tool shares its implementation with `GET /schemes/{scheme_id}/application-window` and works without a Groq key.
 
 ## Browse all schemes
 
 Use **Browse all schemes** to search by name, category, or benefit. For example, type `maintenance` to find support described in the Sudakshya summary. Choose **All categories** to search across the catalog.
 
-Each card displays a benefit summary, an official guideline, and the official application portal when available. Only e-Medhabruti UG Merit and Gopabandhu offer **Check application status**. Their buttons open the status form with the scheme selected.
+Each card displays a benefit summary, an official guideline, and the official application portal when available.
 
 To add another scheme, add its source and scheme metadata to the manifest and import it. The catalog uses the category, benefit summary (`description`), guideline URL, and optional `application_url`. Set `profile_groups` to the applicable Quick check group or support IDs to surface relevant results.

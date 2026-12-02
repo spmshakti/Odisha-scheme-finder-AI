@@ -1,19 +1,20 @@
 import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 
 export type SearchFailure = {
-  stage: "semantic" | "generate";
+  stage: "semantic" | "generate" | "web";
   kind: "http" | "network" | "invalid_response" | "unavailable";
   status?: number;
 };
 
 export type SearchStep = {
   type: "progress";
-  stage: "prepare" | "semantic" | "keyword" | "generate" | "sources" | "notices" | "match";
+  stage: "prepare" | "semantic" | "keyword" | "generate" | "sources" | "web" | "match";
   count?: number;
   failure?: SearchFailure;
 };
 
 export function failureLabel(failure: SearchFailure) {
+  if (failure.stage === "web") return "Live web search was unavailable. Using the scheme catalog.";
   if (failure.kind === "unavailable") return "The search index is unavailable. Using keyword search.";
   const action = failure.stage === "semantic" ? "AI policy search" : "AI answer generation";
   const reason = failure.kind === "http" ? ` (Groq HTTP ${failure.status})`
@@ -30,7 +31,7 @@ function stepLabel(step: SearchStep) {
     case "keyword": return "Match policy keywords";
     case "generate": return "Draft cited AI answer";
     case "sources": return "Prepare source passages";
-    case "notices": return "Check official notices";
+    case "web": return "Search the live web";
     case "match": return "Check scheme matches";
   }
 }

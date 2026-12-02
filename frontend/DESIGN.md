@@ -4,10 +4,10 @@ Help people in Odisha find government schemes, understand who can apply, and rea
 
 ## Visual direction
 
-- Use cool white surfaces and violet controls in light mode. Use deep indigo surfaces and lavender controls in dark mode. Follow the device preference until the user chooses a theme.
-- Use a quiet grid and cyan and violet gradients behind solid content surfaces.
-- Give assistant messages an accent border and an icon for searching, drafting, or checking notices. Keep motion brief and honor reduced-motion preferences.
-- Use system sans-serif for controls and body text and a restrained serif for the page headline.
+- Use soft mineral white surfaces in light mode and graphite-green surfaces in dark mode. Use lime for primary emphasis and mint for maps and low-contrast decoration. Follow the device preference until the user chooses a theme.
+- Use abstract orbital geometry in the landing banner and district boundaries in the interactive map.
+- Give assistant messages an accent border and an icon for searching or drafting. Keep motion brief and honor reduced-motion preferences.
+- Use Space Grotesk for display type and DM Sans for controls and body copy, with system fallback for unsupported scripts.
 - Keep the working area centered and the form readable on narrow screens. Stack or wrap navigation and filters where space runs out.
 - Use the shared color and spacing values in `app/globals.css`. Use icons alongside visible action labels.
 
@@ -16,7 +16,6 @@ Help people in Odisha find government schemes, understand who can apply, and rea
 - **Search** is the homepage. Put voice input and the submit action inside one composer. Offer example questions that fill the input and let people review the text before submitting. Keep the optional district dropdown visible and expand the compact map on request. Synchronize both controls and highlight the selected district.
 - **Results** scroll to the latest chat turn when a search begins. Announce progress, reveal the validated AI reply, then show up to five matching scheme cards. Honor reduced-motion preferences. Keep official citation links visible and make policy excerpts, match explanations, diagnostics, and earlier messages expandable. **Ask a follow-up** uses recent questions and scheme names as search context.
 - **Browse all schemes** searches titles, categories, and summaries. Cards show the name, category, summary, and official links.
-- **Application status** opens from the two supported scholarship cards and shows the academic year, application type, dates when available, and the official notice. Keep **Unverified** distinct from **Closed**.
 - **Refine my details** is a pill-shaped action inside the chat. Click it to expand the topic bubbles inline below the answer. Keep those bubbles visible while the selected topic's choices open below them. Save and highlight each choice as soon as it is selected.
 
 ## Components and behavior

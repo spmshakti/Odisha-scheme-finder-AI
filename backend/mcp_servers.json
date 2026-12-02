@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "tavily": {"url": "https://mcp.tavily.com/mcp/", "bearer_token_env": "TAVILY_API_KEY"},
+    "shadcn": {
+      "command": "npx.cmd",
+      "args": ["--yes", "--cache", ".next/shadcn-npm-cache", "shadcn@4.23.1", "mcp"],
+      "cwd": "frontend",
+      "timeout_seconds": 90
+    }
+  }
+}
