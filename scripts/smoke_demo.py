@@ -17,7 +17,7 @@ def main():
     parser.add_argument("--frontend", action="store_true")
     parser.add_argument("--require-providers", action="store_true")
     args = parser.parse_args()
-    origin = args.origin.rstrip("/")
+    origin = args.origin.strip().rstrip("/")
     api = origin + "/api" if args.frontend else origin
     if args.frontend:
         with urlopen(origin, timeout=30) as response:
