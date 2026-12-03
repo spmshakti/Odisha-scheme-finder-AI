@@ -1,174 +1,121 @@
 ﻿# Odisha Scholarship Finder
 
-A FastAPI and Next.js project inspired by CivicLens. Find Odisha government schemes, ask source-linked questions, or see which catalog schemes fit your profile.
+A FastAPI and Next.js project to find Odisha government schemes, ask source-linked questions, or see which catalog schemes fit your profile.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Browser["Next.js website"] -->|"/api/discover/stream"| API["FastAPI"]
+    API --> Catalog{"Use Qdrant for policy search?"}
+    API -->|"In parallel, when enabled"| Tavily["Tavily MCP returns web excerpts"]
+    Catalog -->|"Qdrant is available"| Qdrant["Qdrant returns ranked passage IDs"]
+    Qdrant --> Read["FastAPI loads those passages from SQLite"]
+    Catalog -->|"SQLite mode or Qdrant fails"| Keyword["Search the SQLite catalog by keyword"]
+    Read --> Evidence["Combine the available passages and web excerpts"]
+    Keyword --> Evidence
+    Tavily --> Evidence
+    Evidence -->|"Question and numbered excerpts"| Groq["Groq writes an answer with citation IDs"]
+    Groq --> Result["FastAPI returns the answer and source links"]
+```
+
+**Retrieval-augmented generation (RAG).** The checked-in catalog supplies curated passages. Optional imports extract and chunk policy documents into SQLite. The production Qdrant index ranks passages by keyword with BM25. A local hybrid index combines keyword and semantic rankings with Reciprocal Rank Fusion. FastAPI sends the retrieved excerpts to Groq and maps its citation IDs back to the original sources.
+
+```mermaid
+flowchart LR
+    Qdrant["Qdrant unavailable or index stale"] --> SQLite["SQLite keyword search"]
+    Tavily["Tavily unavailable or disabled"] --> Catalog["Use catalog passages"]
+    Groq["Groq unavailable, disabled, or invalid reply"] --> Sources["Show available excerpts and links"]
+    Empty["No supporting evidence"] --> Message["Show an insufficient-evidence message"]
+    API["FastAPI unreachable"] --> Retry["Show an error and offer retry"]
+```
 
 ## Run locally on Windows
 
-### Start from a fresh clone without API keys
+### Quick start with the launcher
 
-Install Python 3.12 and Node.js 22, then run the following from the repository root:
+Install standard Windows Python 3.12 with the Python launcher (`py`) and Node.js 22. For the full stack, start Docker Desktop with Compose. From PowerShell in the repository root:
 
 ```powershell
-python -m venv backend/.venv-local
+py -3.12 --version
+py -3.12 -m venv backend/.venv-local
 .\backend\.venv-local\Scripts\python.exe -m pip install -r backend/requirements.txt
 npm.cmd --prefix frontend ci
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 -SkipQdrant
-```
-
-Open http://127.0.0.1:3000. The checked-in catalog is loaded into SQLite automatically. Browsing, keyword search, district selection, profile matching, and official source links work without credentials or Docker.
-
-### Start with local Qdrant
-
-After installing the dependencies below, start the app from the repository root with one command:
-
-```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-Open http://127.0.0.1:3000. The launcher starts FastAPI and Next.js and reuses an available local Qdrant service. Otherwise it starts the native Qdrant executable with the existing storage directory, or uses Docker Compose if the executable is absent. If you set a separate `QDRANT_URL`, FastAPI uses that service. Tavily MCP runs remotely, and FastAPI reads its key from `backend/.env` or the environment.
+The `venv` command creates `backend/.venv-local` on your machine. If `py -3.12 --version` fails, install Windows Python 3.12 with the launcher enabled and reopen PowerShell before continuing.
 
-Press Ctrl+C to stop the services the launcher started. The launcher prints the log directory and accepts `-FrontendPort` and `-BackendPort` if the defaults are occupied.
+Open [the local app](http://127.0.0.1:3000). The launcher starts FastAPI, Next.js, and local Qdrant. On a fresh clone, search uses SQLite until you [build the hybrid index](#3-start-qdrant-and-build-the-hybrid-index). Press Ctrl+C to stop the services the launcher started.
+
+#### Start from a fresh clone without API keys
+
+The app and local Qdrant require no API keys for catalog search. To also skip Docker and Qdrant, run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run.ps1 -SkipQdrant
+```
+
+### Add API keys for live web search and AI summaries
+
+1. Get a [Tavily API key](https://app.tavily.com/) for live web search and a [Groq API key](https://console.groq.com/keys) for cited AI summaries. Enable either feature or both.
+2. From the repository root, create `backend/.env` if it doesn’t already exist:
+
+   ```powershell
+   if (-not (Test-Path backend/.env)) {
+       Copy-Item backend/.env.example backend/.env
+   }
+   ```
+
+3. Open `backend/.env` and replace the placeholders for the services you want:
+
+   ```dotenv
+   TAVILY_API_KEY=your_tavily_key_here
+   GROQ_API_KEY=your_groq_key_here
+   ```
+
+   Leave unused values blank. Commit only [`backend/.env.example`](backend/.env.example), which contains empty values.
+
+4. Restart the launcher or FastAPI. Tavily MCP is already configured in [`backend/mcp_servers.json`](backend/mcp_servers.json) and runs remotely. Both features also work with `-SkipQdrant`.
+5. Open [the local app](http://127.0.0.1:3000) and ask **“What scholarships are available for diploma students in Odisha?”** Look for **Searching the live web** if Tavily is enabled and **AI-assisted answer** if Groq generates a summary. Without keys, catalog search and source links still work.
 
 ### Run the services manually
 
-Use a standard Windows installation of Python 3.10+ with pip and Node.js 22 or newer. From the project root in PowerShell:
+Install the dependencies from the quick start above. Open a separate PowerShell terminal at the repository root for each step. If the launcher is running, stop it first.
+
+#### 1. Start the frontend
 
 ```powershell
-python -m venv backend/.venv-local
-.\backend\.venv-local\Scripts\python.exe -m pip install -r backend/requirements.txt
+npm.cmd --prefix frontend run dev
+```
+
+#### 2. Start the backend
+
+```powershell
 .\backend\.venv-local\Scripts\python.exe -m uvicorn backend.main:app --reload
 ```
 
-In a second terminal:
+You can now browse and search the catalog. Open [the app](http://127.0.0.1:3000) or [the API docs](http://127.0.0.1:8000/docs).
 
-```powershell
-cd frontend
-npm.cmd ci
-npm.cmd run dev
-```
+#### 3. Start Qdrant and build the hybrid index
 
-Open http://localhost:3000 for the application and http://127.0.0.1:8000/docs for the API. Next.js proxies requests to FastAPI. Set `BACKEND_URL` in the frontend terminal to override the default API origin.
-
-## Environment variables
-
-Copy [backend/.env.example](backend/.env.example) to `backend/.env` if you want to enable additional services locally. The backend reads it on startup. Keep actual credentials in that ignored file or the hosting provider's environment settings.
-
-| Variable | Where it is used | What it enables |
-| --- | --- | --- |
-| `TAVILY_API_KEY` | Backend | Live web search through Tavily MCP. Without a key, catalog search continues. |
-| `GROQ_API_KEY` | Backend | AI summaries. Without a key, the app shows excerpts and links. |
-| `QDRANT_URL`, `QDRANT_API_KEY` | Backend | Hosted Qdrant endpoint and read credential. Local Qdrant defaults to port 6333 and does not require a key. SQLite handles policy search if Qdrant is unavailable. |
-| `ODISHA_SEARCH_MODE`, `ODISHA_QDRANT_SEED_INDEX` | Backend | Use `bm25` and `1` together for the hosted seed index. Local hybrid search uses the existing index command. |
-| `BACKEND_URL` | Next.js build environment | Public FastAPI origin for the `/api` rewrite. Defaults to local FastAPI. |
-
-## Deploy the public demo
-
-GitHub stores the source and runs CI/CD. Vercel serves the public Next.js URL, Render runs FastAPI, and Qdrant Cloud stores the policy index. Visitors can browse and search without creating API accounts. The deployed backend uses the checked-in seed catalog. Render Free can take about a minute to wake up. A dormant free Qdrant cluster can require reactivation and republishing the index.
-
-1. Create a Qdrant Cloud cluster that supports Qdrant 1.20 or newer. Use a read-only database key for Render and a separate database key with write access for the production indexing job.
-2. In Render, create a Blueprint connected to this GitHub repository using [render.yaml](render.yaml). Enter the cluster URL and read-only key, and enter the Tavily and Groq API keys. Note the Render service ID and HTTPS origin. The Blueprint disables Render's independent auto-deploy trigger.
-3. Create a Vercel Next.js project with root directory `frontend` and Node.js 22. Set the production `BACKEND_URL` to the Render HTTPS origin. The project's Vercel config disables Git-triggered deployments. Note the Vercel organization ID, project ID, and production origin.
-4. In GitHub, add the repository variable `PRODUCTION_ENABLED=true` after all three services are configured. Create a `production` environment and enter its variables and secrets:
-
-   | Kind | Names |
-   | --- | --- |
-   | Variables | `QDRANT_URL`, `RENDER_SERVICE_ID`, `RENDER_URL`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_URL` |
-   | Secrets | `QDRANT_INDEX_API_KEY`, `RENDER_API_KEY`, `VERCEL_TOKEN` |
-
-   Use full HTTPS origins for the three URL variables. Keep Tavily and Groq credentials in Render only.
-
-5. Run **CI and production deployment** from GitHub Actions on `main`. Subsequent passing pushes to `main` publish or reuse the matching Qdrant index, deploy the tested commit to Render, and deploy Next.js to the same production Vercel URL. Pull requests run checks without production credentials. The pipeline checks Qdrant retrieval and the frontend's search stream. To verify the optional provider features for a first release, run `python scripts/smoke_demo.py <vercel-origin> --frontend --require-providers`.
-
-The production index is published from a freshly seeded catalog by `python -m backend.policy_cli index-seed-bm25`. The backend resolves it by catalog content, so Render restarts do not require rebuilding the index. Local imports and local hybrid vectors are independent of this hosted index.
-
-## Enable live web search with Tavily MCP
-
-Set `TAVILY_API_KEY` in `backend/.env` or in the backend terminal and restart FastAPI. The backend connects to [Tavily's hosted MCP server](https://github.com/tavily-ai/tavily-mcp) over Streamable HTTP. Keep the key on the server.
-
-Each submitted text question runs live web search alongside catalog retrieval. Tavily receives the question and, when available, the selected district and recent scheme names. Structured profile fields stay out of the web query. The catalog still supplies scheme matches and accepts the API's evidence filters. The app can show linked web excerpts without Groq. When Groq is configured, it can use both web and catalog evidence for cited answers. If Tavily is unavailable, search falls back to the catalog.
-
-## Register another MCP server
-
-Add an entry inside `mcpServers` in [backend/mcp_servers.json](backend/mcp_servers.json). Use the server's Streamable HTTP URL or its local stdio launch command.
-
-```json
-"my-remote": {"url": "https://example.com/mcp", "bearer_token_env": "MY_MCP_TOKEN"},
-"my-local": {"command": "python", "args": ["-m", "your_server"], "env": ["MY_LOCAL_TOKEN"]}
-```
-
-Keep credentials in `backend/.env`. Omit `bearer_token_env` for an unauthenticated HTTP server and `env` when a local tool needs no additional environment variables. Local commands run from the project root. Restart FastAPI after editing the config.
-
-With the backend virtual environment active, run `python -m backend.mcp_client my-remote` to list the server's tools. From async backend code, import `call_tool` from `backend.mcp_client` and use `await call_tool("my-remote", "tool_name", {"query": "..."})`. The config registers the connection. A search, extraction, or other app workflow still decides when to call the tool and how to use its output.
-
-## Enable generated answers
-
-Set `GROQ_API_KEY` in `backend/.env` or in the backend terminal before starting FastAPI. FastAPI loads the file at startup, and values already set in the terminal take precedence. Restart FastAPI after editing the file. The default model is `openai/gpt-oss-20b`. Set `GROQ_MODEL` to override it with a model that supports JSON mode.
-
-In **Search**, the backend retrieves policy evidence before sending selected passages to Groq for answer generation. Groq is optional. Age, income, and marks are summarized as ranges. The optional gender and social category fields feed retrieval and ranking and are omitted from the profile summary sent to Groq.
-
-The starter catalog covers education, agriculture, women and families, social welfare, health, housing, food, and worker support. For more listings, consult [myScheme’s Odisha directory](https://www.myscheme.gov.in/search/state/Odisha) or the [Odisha government department directory](https://odisha.gov.in/en/government/department-list).
-
-## Import policies into SQLite
-
-Run these commands from the repository root with the backend virtual environment active. The backend seeds `backend/schemes.sqlite3` from `backend/policies.json` on first use. Set `ODISHA_DB` before startup to use another path.
-
-```powershell
-python -m backend.policy_cli import backend/policy_sources.json --download
-python -m backend.policy_cli benchmark backend/retrieval_questions.json --compare-chunks
-```
-
-The manifest includes state, joint, and central sources. It records the scheme ID, official HTTPS URL, document version and type, local filename, and catalog metadata for new schemes. Local files are reused on repeat runs. To import a manually downloaded PDF or HTML page, place it at the manifest path and run the importer without `--download`. For a revised document, add a new entry with its own filename and version. Import status is recorded in SQLite. A failed source is reported individually and the command exits nonzero after processing the other entries. Scanned pages require OCR or a reviewed text-readable source.
-
-SQLite retains policy revisions, extracted pages, and chunks for fixed, paragraph, and section strategies. PDF citations carry page numbers. The benchmark reports the curated baseline separately and includes label coverage, hit rankings, chunk sizes, and latency. A missing source or a chunk boundary that splits a reference span lowers label coverage.
-
-## Enable Qdrant hybrid search
-
-Run the Qdrant 1.20 service and install the optional local embedding dependencies. The first indexing run downloads the pinned multilingual E5 model. For offline use, set `ODISHA_E5_PATH` to a local copy of the same revision. Inputs that exceed the model's token limit are embedded in smaller windows and combined into one vector per chunk.
-
-Install the dependencies in the same virtual environment that starts FastAPI. Qdrant must be running separately to serve the persisted vectors. A model downloaded into `backend/source-downloads/e5` is detected automatically.
+Start Docker Desktop, then run:
 
 ```powershell
 docker compose up -d qdrant
-python -m pip install -r backend/requirements-search.txt
-$env:ODISHA_CHUNK_STRATEGY = "section"
-python -m backend.policy_cli index
-python -m backend.policy_cli benchmark backend/retrieval_questions.json --modes sqlite bm25 dense hybrid
-$env:ODISHA_SEARCH_MODE = "hybrid"
-python -m uvicorn backend.main:app
+Invoke-RestMethod http://127.0.0.1:6333/readyz
 ```
 
-The Compose service uses localhost. Set `QDRANT_URL` and optionally `QDRANT_API_KEY` to connect to another Qdrant 1.20+ instance. The default `auto` mode selects hybrid when an index has been built and starts with SQLite BM25 on a fresh database. Set `ODISHA_SEARCH_MODE` to `sqlite`, `bm25`, `dense`, or `hybrid` to override it. Hybrid fuses independent lexical and dense candidate lists using RRF. SQLite stores the source text and hydrates the citations. If the vector index is unavailable or out of sync after an import, requests fall back to SQLite. Rebuild the index after importing sources. Each successful build publishes a new collection for that chunk strategy. Older collections can be retired after checking that the active build works.
-
-If you built the index with the native Windows executable in `backend/source-downloads/qdrant-local`, reopen that same storage directory in a separate PowerShell terminal.
+Once Qdrant is ready, build the index manually. The first build downloads the pinned multilingual E5 model.
 
 ```powershell
-Set-Location backend/source-downloads/qdrant-local
-$env:QDRANT__SERVICE__HOST = "127.0.0.1"
-$env:QDRANT__TELEMETRY_DISABLED = "true"
-$env:QDRANT__STORAGE__STORAGE_PATH = Join-Path (Get-Location).Path "storage"
-.\qdrant.exe
+.\backend\.venv-local\Scripts\python.exe -m pip install -r backend/requirements-search.txt
+$env:ODISHA_CHUNK_STRATEGY = "section"
+.\backend\.venv-local\Scripts\python.exe -m backend.policy_cli index
 ```
 
-`POST /questions`, `POST /discover`, and the streaming discovery endpoint accept optional evidence filters for `scheme_id`, `jurisdiction` (`state`, `central`, or `joint`), and `version`. Responses report the search mode used.
+Restart FastAPI from step 2. In default `auto` mode it uses the new hybrid index. To verify, run a search and expand **Search details**, or check that `POST /questions` returns `search_mode: "hybrid"`. Keep the same SQLite database and Qdrant volume to reuse the index. Run `docker compose stop qdrant` to stop Qdrant and retain the index.
 
-## Search for schemes
+## Deploy the public demo
 
-Enter a scheme name or question, select a district, or open **Refine my details** in the chat to see optional topics. Answer as many prompts as you want, then select **Search with these details**. A district selection adds location context and results may include statewide schemes. Chosen support topics take priority in profile matching, and demographic selections can promote schemes for the selected groups. Students can give parental income and qualifying marks as ranges or exact figures. The checker evaluates selected UG Merit criteria from AY 2022–23. Use **Browse all schemes** for the full catalog.
-
-Choose **Ask a follow-up** to use recent questions and the previous result's scheme names as context. Open **Earlier messages** to review prior replies and citations. The browser keeps up to three earlier turns for the current conversation.
-
-## Explore Odisha
-
-The Search tab has a compact map and dropdown for all 30 districts. Select a district with either control to add location context and reveal its official portal and any catalogued local resources. See the [district data attribution](frontend/data/odisha-districts.LICENSE.md) for the map sources and license.
-
-## Policy sections
-
-Retrieval ranks the active chunk strategy and the original curated passages. The UG Merit checker continues to cite the curated evidence associated with its historical rules.
-
-## Browse all schemes
-
-Use **Browse all schemes** to search by name, category, or benefit. For example, type `maintenance` to find support described in the Sudakshya summary. Choose **All categories** to search across the catalog.
-
-Each card displays a benefit summary, an official guideline, and the official application portal when available.
-
-To add another scheme, add its source and scheme metadata to the manifest and import it. The catalog uses the category, benefit summary (`description`), guideline URL, and optional `application_url`. Set `profile_groups` to the applicable Quick check group or support IDs to surface relevant results.
+See the [deployment and developer guide](docs/deployment-and-operations.md) for CI/CD, configuration, MCP servers, policy imports, and benchmarking.
