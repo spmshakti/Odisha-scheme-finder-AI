@@ -86,6 +86,7 @@ def questions(request: Question):
 def search_policies(question, filters):
     with database() as db:
         initialize(db)
+        db.commit()  # A fresh database may still have the catalog seed transaction open.
         db.execute("BEGIN")
         return search(db, question, filters.model_dump(exclude_none=True) if filters else None)
 

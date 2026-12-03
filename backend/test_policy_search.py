@@ -7,8 +7,10 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import URLError
 
+from fastapi.testclient import TestClient
+
 from backend.ingestion import import_policy, split_page
-from backend.main import DiscoveryRequest, EvidenceFilters, FollowUpContext, Question, discover, questions
+from backend.main import DiscoveryRequest, EvidenceFilters, FollowUpContext, Question, app, discover, questions
 from backend.search import MODEL_ID, qdrant_search
 from backend.scheme_check import SchemeProfile, check_schemes
 from backend.storage import STRATEGIES, catalog, database, evidence_by_ids, initialize, lexical_search
@@ -70,6 +72,20 @@ class PolicyTest(unittest.TestCase):
             self.assertEqual(result["answer"]["citations"][0]["scheme_id"], "test-support")
             self.assertEqual(result["search"]["failures"][0]["kind"], "unavailable")
             self.assertEqual(questions(Question(question="orchard"))["search_mode"], "keyword")
+
+    def test_first_search_stream_seeds_fresh_database(self):
+        with patch.dict(os.environ, {
+            "ODISHA_DB": str(self.root / "fresh.sqlite3"), "TAVILY_API_KEY": "",
+        }), TestClient(app) as client:
+            response = client.post("/discover/stream", json={
+                "question": "Support for farmers", "profile": None, "district": None,
+            })
+        self.assertEqual(response.status_code, 200)
+        events = [json.loads(line) for line in response.text.splitlines()]
+        self.assertEqual(events[-1]["type"], "result")
+        answer = events[-1]["result"]["answer"]
+        self.assertEqual(answer["search_mode"], "keyword")
+        self.assertTrue(answer["citations"])
 
     def test_qdrant_fuses_independent_branches(self):
         with database() as db:
