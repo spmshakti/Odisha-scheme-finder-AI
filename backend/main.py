@@ -5,11 +5,12 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import BackgroundTasks, FastAPI
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 
+from backend.catalog_trigger import request_catalog_refresh
 from backend.mcp_client import server_enabled
 from backend.rag import answer_question
 from backend.search import discovery_evidence, policy_query_expansion, search
@@ -75,6 +76,12 @@ def schemes():
     with database() as db:
         initialize(db)
         return catalog(db)
+
+
+@app.post("/schemes/refresh", status_code=202)
+def refresh_schemes(background_tasks: BackgroundTasks):
+    background_tasks.add_task(request_catalog_refresh)
+    return {"status": "accepted"}
 
 
 @app.post("/questions")

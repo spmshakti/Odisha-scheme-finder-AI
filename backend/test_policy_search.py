@@ -21,6 +21,9 @@ class PolicyTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
+        snapshot = patch("backend.storage.CATALOG_UPDATES", self.root / "catalog_updates.json")
+        snapshot.start()
+        self.addCleanup(snapshot.stop)
         env = patch.dict(os.environ, {
             "ODISHA_DB": str(self.root / "test.sqlite3"), "ODISHA_SEARCH_MODE": "sqlite",
             "ODISHA_CHUNK_STRATEGY": "paragraph", "GROQ_API_KEY": "",

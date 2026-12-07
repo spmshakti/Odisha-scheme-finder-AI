@@ -40,6 +40,16 @@ In the Qdrant Cloud console, enable [Cloud Inference](https://qdrant.tech/docume
 
 Run the production workflow. It sends the seed passages to Qdrant for embedding and publishes the hybrid index before requesting the Render deploy. Render sends questions to Qdrant, which embeds them using the same hosted model and combines the vector and keyword rankings. Render Free runs the API without loading the model. The Render and Vercel deployment checks require a response reporting `hybrid`.
 
+## Refresh official scheme listings
+
+The refresh reads the scheme directories published by the Odisha Skill Development and Social Security departments. It adds new titles and their official links to `backend/catalog_updates.json` and updates recognized entries when their title or link changes. If a directory fails, the last saved listings for that directory remain in the catalog. These entries are directory listings. Eligibility, application dates, and benefit amounts should be read from the linked official source.
+
+For a local refresh, run `python -m backend.catalog_refresh` from the repository root. The backend loads the snapshot into SQLite on its next catalog or search request. Rebuild the local hybrid index with `python -m backend.policy_cli index` after the snapshot changes.
+
+For automatic refreshes on `main`, set the repository variable `CATALOG_REFRESH_ENABLED=true`. The **Refresh scheme catalog** workflow checks every six hours and commits the snapshot when it changes. The workflow requires permission to push that generated file to `main`. Its GitHub token dispatches the existing release workflow, which publishes the matching Qdrant collection before deploying the updated API. Keep `PRODUCTION_ENABLED=true` for automatic releases.
+
+To let site visits request an overdue check, set `ODISHA_CATALOG_REFRESH_TOKEN` in Render to a fine-grained credential with Actions write access scoped to this repository. Set `ODISHA_CATALOG_REPOSITORY` for a fork. The browser requests a check on page open, and FastAPI schedules it in the background. A recent or running refresh satisfies the request. The site continues to serve its current catalog while the release is in progress.
+
 ## Enable live web search with Tavily MCP
 
 Set `TAVILY_API_KEY` in `backend/.env` or in the backend terminal and restart FastAPI. The backend connects to [Tavily's hosted MCP server](https://github.com/tavily-ai/tavily-mcp) over Streamable HTTP. Keep the key on the server.
