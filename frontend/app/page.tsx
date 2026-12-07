@@ -345,6 +345,10 @@ export default function Home() {
   }, [answer, errors.discover, tool, chatOpen, hasPolicyMatches]);
 
   useEffect(() => {
+    void fetch("/api/schemes/refresh", { method: "POST", keepalive: true }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (tool !== "browse" || schemes) return;
     let active = true;
     api<Scheme[]>("/schemes")

@@ -26,3 +26,5 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      - key: ODISHA_CATALOG_REFRESH_TOKEN
+        sync: false

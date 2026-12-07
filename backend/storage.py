@@ -1,4 +1,5 @@
 """Persistent scheme catalog, extracted documents, and lexical index."""
+import hashlib
 import json
 import os
 import re
@@ -8,6 +9,7 @@ from pathlib import Path
 
 STRATEGIES = ("fixed", "paragraph", "section")
 SEED = Path(__file__).with_name("policies.json")
+CATALOG_UPDATES = Path(__file__).with_name("catalog_updates.json")
 FILTERS = ("scheme_id", "jurisdiction", "version")
 
 
@@ -58,6 +60,11 @@ def initialize(db):
     """)
     for variant in (*STRATEGIES, "curated"):
         db.execute(f"CREATE VIRTUAL TABLE IF NOT EXISTS lexical_{variant} USING fts5(id UNINDEXED, title, topic, body)")
+    seed_catalog(db)
+    load_catalog_updates(db)
+
+
+def seed_catalog(db):
     if db.execute("SELECT 1 FROM settings WHERE key='seeded'").fetchone():
         return
     db.execute("BEGIN IMMEDIATE")
@@ -77,6 +84,43 @@ def initialize(db):
                 "section": passage.get("section", passage["topic"]), "jurisdiction": policy["jurisdiction"],
             })
     db.execute("INSERT INTO settings VALUES ('seeded', '1')")
+
+
+def load_catalog_updates(db):
+    try:
+        raw = CATALOG_UPDATES.read_bytes()
+    except FileNotFoundError:
+        return
+    digest = hashlib.sha256(raw).hexdigest()
+    query = "SELECT value FROM settings WHERE key='catalog_updates'"
+    current = db.execute(query).fetchone()
+    if current and current[0] == digest:
+        return
+    if not db.in_transaction:
+        db.execute("BEGIN IMMEDIATE")
+    current = db.execute(query).fetchone()
+    if current and current[0] == digest:
+        return
+    for scheme in json.loads(raw):
+        scheme_id = scheme["id"]
+        if not re.fullmatch(r"directory-[a-f0-9]{24}", scheme_id):
+            raise ValueError("Invalid directory scheme ID in the catalog snapshot")
+        existing = db.execute("SELECT data FROM schemes WHERE id=?", (scheme_id,)).fetchone()
+        if existing and json.loads(existing[0]) == scheme:
+            continue
+        write_scheme(db, scheme)
+        chunk_id = f"{scheme_id}-listing"
+        for variant in (*STRATEGIES, "curated"):
+            db.execute(f"DELETE FROM lexical_{variant} WHERE id=?", (chunk_id,))
+        db.execute("DELETE FROM chunks WHERE id=?", (chunk_id,))
+        write_chunk(db, "curated", None, {
+            "id": chunk_id, "scheme_id": scheme_id, "title": scheme["title"],
+            "url": scheme["url"], "version": scheme["version"], "jurisdiction": scheme["jurisdiction"],
+            "topic": scheme["category"], "section": "Official department listing",
+            "text": scheme["description"],
+        })
+    db.execute("INSERT INTO settings VALUES ('catalog_updates', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+               (digest,))
 
 
 def write_scheme(db, scheme):

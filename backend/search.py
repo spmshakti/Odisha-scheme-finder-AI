@@ -119,8 +119,10 @@ def request(method, path, data=None, timeout=4):
 
 
 def revision(db):
-    row = db.execute("SELECT value FROM settings WHERE key='corpus_revision'").fetchone()
-    return row[0] if row else "seed"
+    settings = dict(db.execute("SELECT key, value FROM settings WHERE key IN ('corpus_revision', 'catalog_updates')"))
+    current = settings.get("corpus_revision", "seed")
+    snapshot = settings.get("catalog_updates")
+    return f"{current}:{snapshot}" if snapshot else current
 
 
 def index_key(variant):
@@ -132,8 +134,8 @@ def cloud_embedding(text):
 
 
 def seed_index_alias(db, variant, dense=False):
-    if revision(db) != "seed":
-        raise ValueError("The managed index requires the checked-in seed catalog")
+    if db.execute("SELECT 1 FROM settings WHERE key='corpus_revision' AND value <> 'seed'").fetchone():
+        raise ValueError("The managed index requires the checked-in catalog and directory snapshot")
     schema = f"odisha-cloud-hybrid-v1:{MODEL}\n" if dense else "odisha-bm25-v1\n"
     digest = hashlib.sha256(schema.encode())
     for row in corpus(db, variant):

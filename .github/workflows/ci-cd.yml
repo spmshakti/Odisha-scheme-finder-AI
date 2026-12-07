@@ -25,7 +25,7 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - run: python -m pip install -r backend/requirements.txt
-      - run: python -m unittest backend.test_policy_search
+      - run: python -m unittest backend.test_policy_search backend.test_catalog_refresh
       - name: Test Qdrant seed catalog search
         env:
           ODISHA_TEST_QDRANT: '1'
