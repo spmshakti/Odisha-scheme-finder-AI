@@ -4,18 +4,19 @@ Help people in Odisha find government schemes, understand who can apply, and rea
 
 ## Visual direction
 
-- Use soft mineral white surfaces in light mode and graphite-green surfaces in dark mode. Use lime for primary emphasis and mint for maps and low-contrast decoration. Follow the device preference until the user chooses a theme.
-- Use abstract orbital geometry in the landing banner and district boundaries in the interactive map.
+- Default to black surfaces with off-white text and mint accents. Remember an explicit theme choice. Use crisp borders, compact controls, and a translucent sticky header.
+- Pair the search intro with a stack of illustrated policy documents. On desktops with a fine pointer, the stack follows pointer movement after a brief initial tilt. Keep the working district map in the search form, with the dropdown as a keyboard alternative.
 - Give assistant messages an accent border and an icon for searching or drafting. Keep motion brief and honor reduced-motion preferences.
-- Use Space Grotesk for display type and DM Sans for controls and body copy, with system fallback for unsupported scripts.
+- Use Inter Tight for headings, controls, and body copy. Use italic Instrument Serif for the Odisha phrase in the search title, with system fallbacks for unsupported scripts.
 - Keep the working area centered and the form readable on narrow screens. Stack or wrap navigation and filters where space runs out.
 - Use the shared color and spacing values in `app/globals.css`. Use icons alongside visible action labels.
 
 ## Screens
 
-- **Search** is the homepage. Put voice input and the submit action inside one composer. Offer example questions that fill the input and let people review the text before submitting. Keep the optional district dropdown visible and expand the compact map on request. Synchronize both controls and highlight the selected district.
+- **Search** is the homepage. Put voice input and the submit action inside one composer. Offer example questions that fill the input and let people review the text before submitting. Keep the optional district dropdown and map together. Synchronize both controls, highlight the selected district, and show the active search scope and local resources underneath the map.
 - **Results** scroll to the latest chat turn when a search begins. Announce progress, reveal the validated AI reply, then show up to five matching scheme cards. Honor reduced-motion preferences. Keep official citation links visible and make policy excerpts, match explanations, diagnostics, and earlier messages expandable. **Ask a follow-up** uses recent questions and scheme names as search context.
 - **Browse all schemes** searches titles, categories, and summaries. Cards show the name, category, summary, and official links.
+- **How search works** presents five numbered cards with corrugated edges in the same black-and-mint palette as the search. Selecting a card updates the shared explanation. The ranking step reveals an illustrative line, and the relevant steps show retrieval details from the latest search when available.
 - **Refine my details** is a pill-shaped action inside the chat. Click it to expand the topic bubbles inline below the answer. Keep those bubbles visible while the selected topic's choices open below them. Save and highlight each choice as soon as it is selected.
 
 ## Components and behavior

@@ -1,9 +1,9 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useReducedMotion } from "motion/react";
 import { AssistantRuntimeProvider, ThreadPrimitive, useExternalStoreRuntime, type ThreadMessageLike } from "@assistant-ui/react";
-import { ArrowDown, ArrowUpRight, BookOpen, CircleAlert, Landmark, LayoutGrid, Search, Sparkles } from "lucide-react";
-import { animate, useReducedMotion } from "motion/react";
+import { ArrowDown, ArrowUpRight, BookOpen, CircleAlert, FileCheck, Globe2, LayoutGrid, ListOrdered, LoaderCircle, MapPin, Search, Sparkles } from "lucide-react";
 import { Alert, Button, Card, Textarea } from "../components/ui";
 import { Bubble, BubbleContent, Message, MessageContent } from "../components/ui/message";
 import { DiscoveryForm, type SchemeMatch } from "../components/scheme-check";
@@ -12,9 +12,10 @@ import { SchemeDirectories } from "../components/scheme-directories";
 import { ThemeToggle } from "../components/theme-toggle";
 import { VoiceInput } from "../components/voice-input";
 import { RefinementChat, searchDetails, type RefinementProfile } from "../components/refinement-chat";
-import { failureLabel, type SearchFailure, type SearchStep } from "../components/search-progress";
+import { failureLabel, SearchProgress, updateSearchSteps, type SearchFailure, type SearchStep } from "../components/search-progress";
 
 const starterQuestions = ["Help paying for college", "Support for farmers", "SUBHADRA eligibility"];
+const noPolicyMatchMessage = "We’re unable to find any suitable policies for you right now.";
 type Source = { id: string; title: string; version: string; url: string };
 type Scheme = Source & { description: string; category?: string; application_url?: string };
 type Passage = Source & { topic: string; text: string; page?: number | null; source?: "web" };
@@ -24,10 +25,15 @@ const answerLabels = {
   no_evidence: "No supporting evidence",
 };
 const searchLabels = {
-  hybrid: "Sources matched by keywords and meaning",
-  dense: "Sources matched by meaning",
-  bm25: "Sources ranked by keyword relevance",
-  keyword: "Sources matched by keywords",
+  hybrid: "Hybrid (keywords and meaning)",
+  dense: "Semantic (meaning)",
+  bm25: "Lexical (Qdrant BM25)",
+  keyword: "Lexical (SQLite keywords)",
+};
+const webSearchLabels = {
+  completed: "Completed",
+  unavailable: "Unavailable",
+  skipped: "Not run",
 };
 type Answer = { search_mode: keyof typeof searchLabels; answer: string; mode: keyof typeof answerLabels; citations: Passage[]; web_search?: "completed" | "unavailable" };
 type SearchReport = { input_mode: "combined" | "profile" | "question"; passage_count: number; failures?: SearchFailure[] };
@@ -37,6 +43,137 @@ type SearchTurn = { id: number; text: string; district: string; profile: object 
 type CompletedTurn = SearchTurn & { answer: Answer; schemes: string[] };
 const inputLabels = { combined: "Question and profile", profile: "Profile only", question: "Question only" };
 type Tool = "discover" | "browse";
+
+function KonarkMark() {
+  return <svg viewBox="82 13 100 100" fill="none" stroke="currentColor"
+    strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M87 101h93M93 95h81M99 88h69V66H99zM96 66h75l-8-7h-59zM104 59l7-8h45l7 8M111 51l7-8h31l7 8M118 43l6-8h19l6 8M124 35l5-7h9l5 7M133.5 28v-6" />
+    <path d="M107 71v12m9-12v12m35-12v12m9-12v12m-34 5V73h15v15" />
+  </svg>;
+}
+
+function DiscoveryHero() {
+  const hero = useRef<HTMLElement>(null);
+  const artwork = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const surface = hero.current;
+    const card = artwork.current;
+    if (!surface || !card) return;
+    const motion = window.matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+    let frame = 0;
+    let ready = false;
+    let x = -7;
+    let y = -12;
+    let targetX = 0;
+    let targetY = 0;
+
+    function animate() {
+      frame = 0;
+      x += (targetX - x) * .08;
+      y += (targetY - y) * .08;
+      card?.style.setProperty("--paper-x", `${x}deg`);
+      card?.style.setProperty("--paper-y", `${y}deg`);
+      if (Math.abs(targetX - x) + Math.abs(targetY - y) > .05) frame = requestAnimationFrame(animate);
+    }
+
+    function move(event: PointerEvent) {
+      if (!ready || !motion.matches || event.pointerType !== "mouse" || !surface) return;
+      const bounds = surface.getBoundingClientRect();
+      targetX = 10 * (.5 - (event.clientY - bounds.top) / bounds.height);
+      targetY = 14 * ((event.clientX - bounds.left) / bounds.width - .5);
+      if (!frame) frame = requestAnimationFrame(animate);
+    }
+
+    function reset() {
+      targetX = 0;
+      targetY = 0;
+      if (ready && motion.matches && !frame) frame = requestAnimationFrame(animate);
+    }
+
+    const delay = window.setTimeout(() => {
+      ready = true;
+      reset();
+    }, 900);
+    surface.addEventListener("pointermove", move);
+    surface.addEventListener("pointerleave", reset);
+    return () => {
+      clearTimeout(delay);
+      cancelAnimationFrame(frame);
+      surface.removeEventListener("pointermove", move);
+      surface.removeEventListener("pointerleave", reset);
+    };
+  }, []);
+
+  return <section className="discovery-hero" aria-labelledby="discover-heading" ref={hero}>
+    <div className="discovery-hero-copy">
+      <h1 id="discover-heading">Find government <em>schemes in Odisha.</em></h1>
+      <p>Check eligibility and find official application links. Start with a question or narrow your search by district.</p>
+      <div className="discovery-hero-actions">
+        <a className="button button--primary" href="#question">Ask a question <ArrowDown size={17} aria-hidden="true" /></a>
+        <a className="button" href="#search-district"><MapPin size={17} aria-hidden="true" /> Choose a district</a>
+      </div>
+    </div>
+    <div className="hero-papers" aria-hidden="true">
+      <div className="hero-paper-stack" ref={artwork}>
+        <div className="hero-policy-sheet">
+          <KonarkMark />
+          <span className="hero-policy-rules"><span /><span /><span /><span /></span>
+          <FileCheck className="hero-policy-source" size={38} strokeWidth={1.35} />
+        </div>
+      </div>
+    </div>
+  </section>;
+}
+
+const searchFlow = [
+  { id: "question", label: "Your question", icon: Search, detail: "The finder uses your question and any district or profile details you provide to look for relevant policies." },
+  { id: "retrieval", label: "Policy library", icon: BookOpen, detail: "The finder searches indexed policy documents for passages with related terms or meaning. Hybrid search combines both methods." },
+  { id: "web", label: "Web search", icon: Globe2, detail: "When enabled, web search runs alongside the policy library and can contribute additional evidence to the answer." },
+  { id: "ranking", label: "Rank passages", icon: ListOrdered, detail: "The library ranks passages by how closely they match your search. In hybrid mode, it combines the keyword and meaning rankings." },
+  { id: "answer", label: "Check sources", icon: FileCheck, detail: "Open the source links to read the policy text and check its version. The finder shows supporting passages or a summary when one is available." },
+] as const;
+
+function SearchFlow({ answer, report, openCatalog }: { answer: Answer | undefined; report: SearchReport | undefined; openCatalog: () => void }) {
+  const [selected, setSelected] = useState<(typeof searchFlow)[number]["id"]>("question");
+  const active = searchFlow.find((step) => step.id === selected)!;
+
+  return <>
+    <ol className="search-flow" aria-label="Explore the search workflow">
+      {searchFlow.map(({ id, label, icon: Icon }, index) => (
+        <li key={id} className="search-flow-node">
+          <button type="button" aria-pressed={id === selected} aria-controls="search-flow-explanation"
+            onClick={() => setSelected(id)}>
+            <span className="search-flow-card-top">
+              <span className="search-flow-number">0{index + 1}</span>
+              <Icon size={27} strokeWidth={1.5} aria-hidden="true" />
+            </span>
+            <span className="search-flow-label">{label}<ArrowUpRight size={16} aria-hidden="true" /></span>
+          </button>
+        </li>
+      ))}
+    </ol>
+    <div id="search-flow-explanation" className="search-flow-explanation">
+      <div className="search-flow-description">
+        <div aria-live="polite" aria-atomic="true">
+          <div key={active.id} className="search-flow-copy">
+            <h3>{active.label}</h3>
+            <p>{active.detail}</p>
+            {answer && selected === "retrieval" && <p className="search-flow-result">Latest run · {searchLabels[answer.search_mode]}</p>}
+            {answer && selected === "web" && <p className="search-flow-result">Latest run · {webSearchLabels[answer.web_search ?? "skipped"]}</p>}
+            {report && selected === "ranking" && <p className="search-flow-result">Latest run · {report.passage_count} {report.passage_count === 1 ? "passage" : "passages"} found</p>}
+          </div>
+        </div>
+        {selected === "retrieval" && <Button type="button" onClick={openCatalog}>Browse the policies <ArrowUpRight size={16} aria-hidden="true" /></Button>}
+        {selected === "ranking" && <svg className="search-flow-ranking" viewBox="0 0 180 64" fill="none" aria-hidden="true">
+          <path d="M3 56H177M3 35H177M3 14H177" className="ranking-guides" />
+          <path d="M5 52C34 52 42 35 67 36S98 41 116 25 148 16 175 7" className="ranking-line" />
+        </svg>}
+      </div>
+    </div>
+  </>;
+}
+
 const tools = [
   ["discover", "Search", Search],
   ["browse", "Browse all schemes", LayoutGrid],
@@ -53,41 +190,37 @@ function ChatBubble({ user, children }: { user?: boolean; children: React.ReactN
   </Bubble></MessageContent></Message>;
 }
 
-function ChatReply({ text, revealed, onReveal }: { text: string; revealed: boolean; onReveal: (value: boolean) => void }) {
-  const [visibleWords, setVisibleWords] = useState(0);
-  const reducedMotion = useReducedMotion();
-  const words = text.match(/\S+\s*|\s+/g) ?? [];
-
-  useEffect(() => {
-    if (revealed) return;
-    const wordCount = text.match(/\S+\s*|\s+/g)?.length ?? 0;
-    const animation = animate(0, wordCount, {
-      duration: reducedMotion ? 0 : Math.min(wordCount * .03, 1.6),
-      ease: "linear",
-      onUpdate: (value) => setVisibleWords(Math.ceil(value)),
-      onComplete: () => onReveal(true),
-    });
-    return () => animation.stop();
-  }, [onReveal, reducedMotion, revealed, text]);
-
-  return <>
-    <p className="visually-hidden">{text}</p>
-    <p className="chat-text" aria-hidden="true">{revealed ? text : words.slice(0, visibleWords).join("")}</p>
-    {!revealed && <Button type="button" variant="ghost" className="chat-skip" onClick={(event) => {
-      event.currentTarget.closest("section")?.querySelector("h2")?.focus();
-      onReveal(true);
-    }}>Show full answer</Button>}
-  </>;
+function PolicyPoints({ text }: { text: string }) {
+  return <ul className="chat-policy-points">
+    {text.split("\n").filter((line) => line.trim()).map((line, index) => (
+      <li key={index}>{line.replace(/^•\s+/, "")}</li>
+    ))}
+  </ul>;
 }
 
-function AssistantProgress({ stage }: { stage: SearchStep["stage"] }) {
-  const drafting = stage === "generate";
-  const Icon = drafting ? Sparkles : Search;
-  return <div className="chat-reply chat-reply--pending" role="status" aria-atomic="true">
-    <span className="assistant-emblem" aria-hidden="true"><Icon size={19} /></span>
-    <span>{drafting ? "Drafting a cited answer" : stage === "web" ? "Searching the live web" : "Finding policy sources"}</span>
-    <span className="chat-thinking" aria-hidden="true"><i /><i /><i /></span>
-  </div>;
+function RevealingPolicyPoints({ text, onComplete }: { text: string; onComplete: () => void }) {
+  const reducedMotion = useReducedMotion();
+  const wordEnds = useMemo(() => Array.from(text.matchAll(/\S+\s*/gu), (word) => word.index + word[0].length), [text]);
+  const [shown, setShown] = useState(1);
+  const complete = reducedMotion || shown >= wordEnds.length;
+
+  useEffect(() => {
+    if (complete) onComplete();
+  }, [complete, onComplete]);
+
+  useEffect(() => {
+    if (complete) return;
+    const wordsPerTick = Math.ceil(wordEnds.length / 150);
+    const timer = window.setInterval(() => setShown((count) => count + wordsPerTick), 28);
+    return () => window.clearInterval(timer);
+  }, [complete, wordEnds.length]);
+
+  return <>
+    <div className="visually-hidden"><PolicyPoints text={text} /></div>
+    <div aria-hidden="true">
+      <PolicyPoints text={complete ? text : text.slice(0, wordEnds[shown - 1])} />
+    </div>
+  </>;
 }
 
 async function api<T>(path: string, body?: object): Promise<T> {
@@ -98,7 +231,7 @@ async function api<T>(path: string, body?: object): Promise<T> {
   return response.json();
 }
 
-async function readDiscovery(body: object, onStage: (stage: SearchStep["stage"]) => void): Promise<DiscoveryResult> {
+async function readDiscovery(body: object, onStep: (step: SearchStep) => void): Promise<DiscoveryResult> {
   const response = await fetch("/api/discover/stream", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
@@ -110,7 +243,7 @@ async function readDiscovery(body: object, onStage: (stage: SearchStep["stage"])
     if (!line.trim()) return;
     const event = JSON.parse(line) as DiscoveryEvent;
     if (event.type === "result") result = event.result;
-    else onStage(event.stage);
+    else onStep(event);
   }
   try {
     while (true) {
@@ -146,10 +279,12 @@ export default function Home() {
   const followUpButton = useRef<HTMLButtonElement>(null);
   const nextTurn = useRef(0);
   const lastDiscoveryRequest = useRef<object | null>(null);
-  const [stage, setStage] = useState<SearchStep["stage"]>("prepare");
-  const [replyShown, setReplyShown] = useState(false);
+  const [steps, setSteps] = useState<SearchStep[]>([]);
+  const [revealingAnswer, setRevealingAnswer] = useState(false);
+  const finishAnswerReveal = useCallback(() => setRevealingAnswer(false), []);
   const [searchReport, setSearchReport] = useState<SearchReport>();
   const [check, setCheck] = useState<SchemeMatch[]>();
+  const hasPolicyMatches = check?.some((scheme) => scheme.relevant) ?? false;
   const [schemes, setSchemes] = useState<Scheme[]>();
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [schemeSearch, setSchemeSearch] = useState("");
@@ -163,7 +298,7 @@ export default function Home() {
     && `${item.title} ${item.category} ${item.description}`.toLowerCase().includes(search)
   );
   const applicationGuide = schemes?.find(({ id }) => id === "portal");
-  const searchBusy = !!pending || listening || Boolean(answer && !replyShown);
+  const searchBusy = !!pending || listening;
   const messages = useMemo<ThreadMessageLike[]>(() => {
     const earlier: ThreadMessageLike[] = history.flatMap((turn) => [
       { id: `user-${turn.id}`, role: "user" as const, content: searchPrompt(turn) },
@@ -188,11 +323,10 @@ export default function Home() {
   useEffect(() => {
     if (!submittedSearch || !chatOpen || tool !== "discover") return;
     const frame = requestAnimationFrame(() => {
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (!document.getElementById("answer-heading") && !document.getElementById("retry-search")) {
+      if (!document.getElementById("answer-heading") && !document.getElementById("search-results-heading") && !document.getElementById("retry-search")) {
         document.getElementById("chat-heading")?.focus({ preventScroll: true });
       }
-      document.getElementById("search-chat")?.scrollIntoView({ block: "start", behavior: reducedMotion ? "instant" : "smooth" });
+      document.getElementById("search-chat")?.scrollIntoView({ block: "start", behavior: "instant" });
     });
     return () => cancelAnimationFrame(frame);
   }, [submittedSearch, chatOpen, tool]);
@@ -200,7 +334,7 @@ export default function Home() {
   useEffect(() => {
     if (tool !== "discover" || !chatOpen) return;
     if (answer) {
-      const heading = document.getElementById("answer-heading");
+      const heading = document.getElementById(hasPolicyMatches ? "answer-heading" : "search-results-heading");
       heading?.focus({ preventScroll: true });
       if (heading && heading.getBoundingClientRect().bottom > window.innerHeight) {
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -208,7 +342,7 @@ export default function Home() {
       }
     }
     if (errors.discover) document.getElementById("retry-search")?.focus({ preventScroll: true });
-  }, [answer, errors.discover, tool, chatOpen]);
+  }, [answer, errors.discover, tool, chatOpen, hasPolicyMatches]);
 
   useEffect(() => {
     if (tool !== "browse" || schemes) return;
@@ -261,16 +395,19 @@ export default function Home() {
     setFollowUpError(false);
     setPending("discover");
     setQuestionError("");
-    setStage("prepare");
-    setReplyShown(false);
+    setSteps([]);
+    setRevealingAnswer(false);
     setSearchReport(undefined);
     setAnswer(undefined);
     setCheck(undefined);
     setErrors((previous) => ({ ...previous, discover: false }));
     try {
-      const result = await readDiscovery(body, setStage);
-      setReplyShown(result.answer.mode !== "generated");
-      setAnswer(result.answer);
+      const result = await readDiscovery(body, (step) => {
+        setSteps((previous) => updateSearchSteps(previous, step));
+      });
+      const matched = result.schemes.some((scheme) => scheme.relevant);
+      setAnswer(matched ? result.answer : { ...result.answer, mode: "no_evidence", answer: noPolicyMatchMessage, citations: [] });
+      setRevealingAnswer(matched && result.answer.mode === "generated");
       setCheck(result.schemes);
       setSearchReport(result.search);
     } catch {
@@ -280,11 +417,19 @@ export default function Home() {
     }
   }
 
+  function openCatalog() {
+    if (tool !== "browse") {
+      setErrors((previous) => ({ ...previous, browse: false }));
+      setTool("browse");
+    }
+    requestAnimationFrame(() => document.getElementById("catalog-title")?.focus());
+  }
+
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="site-header">
       <div className="header-inner">
-        <strong className="brand"><span className="brand-icon"><Landmark aria-hidden="true" /></span>Odisha Scheme Finder</strong>
+        <strong className="brand"><span className="brand-icon"><KonarkMark /></span>Odisha Scheme Finder</strong>
         <nav className="tool-nav" aria-label="Scheme finder tools">
           {tools.map(([id, label, Icon]) =>
             <Button variant="ghost" type="button" key={id} aria-pressed={tool === id} onClick={() => {
@@ -297,27 +442,8 @@ export default function Home() {
       </div>
     </header>
     <main id="main" tabIndex={-1}>
-      {tool === "discover" && <section className="scheme-landing" aria-labelledby="landing-heading">
-        <div className="landing-copy">
-          <h1 id="landing-heading">Find the right scheme <span>in Odisha.</span></h1>
-          <p>Explore government benefits for education, farming, housing, and more. Find official guidelines and application links in one place.</p>
-          <a href="#scheme-search" className="button button--primary" onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            const target = document.getElementById("scheme-search");
-            if (!target) return;
-            event.preventDefault();
-            document.getElementById("question")?.focus({ preventScroll: true });
-            const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            target.scrollIntoView({ block: "start", behavior: reducedMotion ? "instant" : "smooth" });
-          }}>Start searching <ArrowDown size={17} aria-hidden="true" /></a>
-        </div>
-        <div className="landing-orbit" aria-hidden="true">
-          <div className="landing-orbit-ring landing-orbit-ring--outer" />
-          <div className="landing-orbit-ring landing-orbit-ring--inner" />
-          <div className="landing-orbit-core" />
-        </div>
-      </section>}
-      <Card id={tool === "discover" ? "scheme-search" : undefined} className="panel">
+      {tool === "discover" && <DiscoveryHero />}
+      <Card id={tool === "discover" ? "scheme-search" : undefined} className={tool === "discover" ? "panel search-workspace" : "panel catalog-workspace"}>
         {tool === "browse" && errors.browse && <Alert>
           <CircleAlert size={19} aria-hidden="true" />
           <div>
@@ -329,12 +455,14 @@ export default function Home() {
           </div>
         </Alert>}
         {tool === "discover" && <AssistantRuntimeProvider runtime={runtime}><DiscoveryForm
+          onBrowseCatalog={openCatalog}
+          progress={<SearchProgress steps={steps} phase={pending === "discover" ? "searching" : revealingAnswer ? "revealing" : errors.discover ? "failed" : !answer ? "idle" : hasPolicyMatches ? "complete" : "no-match"} />}
           busy={searchBusy}
           chatOpen={chatOpen}
           onEditSearch={() => {
             document.getElementById("question")?.focus();
           }}
-          matches={replyShown ? check : undefined}
+          matches={check}
           submittedQuestion={<>
             {history.length > 0 && <details className="search-report conversation-history">
               <summary>Earlier messages</summary>
@@ -363,11 +491,11 @@ export default function Home() {
           }}
           questionInput={<div className="search-composer">
             <div className="question-editor">
-            <label htmlFor="question">What help do you need?</label>
+            <label htmlFor="question">What are you looking for?</label>
             <div className="question-field">
               <Textarea id="question" name="question" autoComplete="off"
                 aria-describedby={questionError ? "question-error question-hint" : "question-hint"} aria-invalid={Boolean(questionError)}
-                placeholder="Ask about a scheme or the help you need…" value={question}
+                placeholder="For example, what scholarships are available for undergraduate students?" value={question}
                 onChange={(event) => setQuestion(event.target.value)} maxLength={600} readOnly={pending === "discover"} />
               <div className="composer-actions">
               <VoiceInput disabled={!!pending} listening={listening} onListeningChange={setListening} onTranscript={(text) => {
@@ -379,8 +507,10 @@ export default function Home() {
                 field?.focus();
               }} />
                 <RefinementChat busy={searchBusy} profile={profile} setProfile={setProfile} />
-                <Button variant="primary" type="submit" disabled={searchBusy}>
-                  Find schemes <ArrowUpRight size={17} aria-hidden="true" />
+                <Button variant="primary" type="submit" className="search-submit" disabled={searchBusy}>
+                  {pending === "discover"
+                    ? <>Searching <LoaderCircle className="search-spinner" size={17} aria-hidden="true" /></>
+                    : <>Find schemes <Search size={17} aria-hidden="true" /></>}
                 </Button>
               </div>
             </div>
@@ -392,12 +522,13 @@ export default function Home() {
                 setQuestionError("");
                 setQuestion(example);
                 field?.focus();
-              }}>{example}</Button>)}
+              }}>{example} <ArrowUpRight size={14} aria-hidden="true" /></Button>)}
             </div>}
+            <a className="search-guide-link" href="#search-workflow">How search works <ArrowUpRight size={15} aria-hidden="true" /></a>
             </div>
             <DistrictPicker value={district} disabled={pending === "discover"} onChange={setDistrict} />
           </div>}
-          answer={pending === "discover" ? <AssistantProgress stage={stage} /> : errors.discover ? <Alert className="chat-search-error">
+          answer={pending === "discover" ? null : errors.discover ? <Alert className="chat-search-error">
             <div>
               <strong>Schemes couldn’t load</strong>
               <p>Try this search again. Your question and selections are still here.</p>
@@ -405,7 +536,13 @@ export default function Home() {
                 if (lastDiscoveryRequest.current) void submitDiscovery(lastDiscoveryRequest.current);
               }}>Retry search</Button>
             </div>
-          </Alert> : answer && <>
+          </Alert> : !answer ? null : !hasPolicyMatches ? <ChatBubble>
+            <div className="assistant-heading">
+              <span className="assistant-emblem" aria-hidden="true"><BookOpen size={19} /></span>
+              <h2>Search assistant</h2>
+            </div>
+            <p className="chat-text">{answer.answer}</p>
+          </ChatBubble> : <>
             <Message><MessageContent><Bubble>
             <BubbleContent render={<section />} className="chat-reply" aria-labelledby="answer-heading">
               <div className="assistant-heading">
@@ -414,11 +551,15 @@ export default function Home() {
                 </span>
                 <h2 id="answer-heading" tabIndex={-1}>{answerLabels[answer.mode]}</h2>
               </div>
+              <dl className="answer-search-methods">
+                <div><dt>Policy search</dt><dd>{searchLabels[answer.search_mode]}</dd></div>
+                <div><dt>Web search</dt><dd>{webSearchLabels[answer.web_search ?? "skipped"]}</dd></div>
+              </dl>
               {answer.mode === "generated"
-                ? <ChatReply text={answer.answer} revealed={replyShown} onReveal={setReplyShown} />
-                : <p>{answer.answer}</p>}
-              {answer.web_search === "unavailable" && <p className="hint">Live web search was unavailable. Showing the catalog response.</p>}
-              {replyShown && answer.citations.length > 0 && <div className="answer-sources">
+                ? <RevealingPolicyPoints key={submittedSearch?.id} text={answer.answer} onComplete={finishAnswerReveal} />
+                : <p className="chat-text">{answer.answer}</p>}
+              {answer.citations.length > 0 && <div className="answer-sources">
+                <h3>Policy sources</h3>
                 <ul className="policy-links" aria-label="Answer sources">
                   {answer.citations.map((item) => <li key={item.id}>
                     <a href={item.page ? item.url.split("#")[0] + "#page=" + item.page : item.url}>
@@ -435,7 +576,7 @@ export default function Home() {
                   </Card>)}
                 </details>
               </div>}
-              {replyShown && (followingUp ? <form className="follow-up-composer" onSubmit={(event) => {
+              {followingUp ? <form className="follow-up-composer" onSubmit={(event) => {
                 event.preventDefault();
                 const text = followUpText.trim();
                 if (text.length < 3) {
@@ -462,26 +603,20 @@ export default function Home() {
               </form> : <Button ref={followUpButton} type="button" variant="ghost" className="follow-up-action" onClick={() => {
                 setFollowingUp(true);
                 requestAnimationFrame(() => followUpInput.current?.focus());
-              }}>Ask a follow-up</Button>)}
+              }}>Ask a follow-up</Button>}
             </BubbleContent>
             </Bubble></MessageContent></Message>
-            {replyShown && searchReport && <details className="search-report search-diagnostics">
-              <summary>Search details</summary>
-              <dl>
-                <div><dt>Input used</dt><dd>{inputLabels[searchReport.input_mode]}</dd></div>
-                <div><dt>Policy search</dt><dd>{searchLabels[answer.search_mode]}</dd></div>
-                <div><dt>Passages found</dt><dd>{searchReport.passage_count}</dd></div>
-                <div><dt>Answer</dt><dd>{answerLabels[answer.mode]}</dd></div>
-              </dl>
-              {!!searchReport?.failures?.length && <ul className="search-failure-notes" aria-label="Search fallbacks">
-                {searchReport.failures.map((failure) => <li key={failure.stage}>{failureLabel(failure)}</li>)}
-              </ul>}
-            </details>}
           </>}
         /></AssistantRuntimeProvider>}
         {tool === "browse" && <>
-          <h1 className="tool-title">Browse all schemes</h1>
-          {!schemes && !errors.browse && <p role="status">Loading schemes…</p>}
+          <header className="catalog-heading">
+            <h1 id="catalog-title" className="tool-title" tabIndex={-1}>Browse all schemes</h1>
+            <p>Search the catalog by name or filter by category.</p>
+          </header>
+          {!schemes && !errors.browse && <div className="search-progress" role="status">
+            <p className="search-progress-heading">Loading schemes…</p>
+            <div className="search-progress-signal" aria-hidden="true" />
+          </div>}
           {schemes && <div className="catalog-filters">
             <label>Search schemes
               <input type="search" value={schemeSearch} onChange={(event) => setSchemeSearch(event.target.value)} />
@@ -493,15 +628,18 @@ export default function Home() {
               </select>
             </label>
           </div>}
-          {matchingSchemes?.length === 0 && <p role="status">No schemes match your search and category.</p>}
+          {matchingSchemes?.length === 0 && <div className="empty-results">
+            <p role="status">No schemes match your search and category.</p>
+            <Button type="button" onClick={() => { setSchemeSearch(""); setCategory(""); }}>Clear filters</Button>
+          </div>}
           {!!matchingSchemes?.length && <p className="hint" role="status">{matchingSchemes.length} {matchingSchemes.length === 1 ? "scheme" : "schemes"}</p>}
           <div className="catalog-grid">{matchingSchemes?.map((item) => (
             <Card as="article" className="scheme-card" key={item.id}>
+              <p className="policy-category"><BookOpen size={15} aria-hidden="true" />{item.category}</p>
               <h3>{item.title}</h3>
-              <p className="hint">{item.category}</p>
               <p>{item.description}</p>
               <div className="source-actions">
-                <a href={item.url}>Official guideline · {item.version}</a>
+                <a className="official-link" href={item.url}>Official guideline · {item.version} <ArrowUpRight size={15} aria-hidden="true" /></a>
                 {item.application_url && <a href={item.application_url}>Official application portal</a>}
               </div>
             </Card>
@@ -510,7 +648,35 @@ export default function Home() {
           <SchemeDirectories />
         </>}
       </Card>
+      <section id="search-workflow" className="search-guide" aria-labelledby="search-guide-heading">
+        <header className="search-guide-heading">
+          <h2 id="search-guide-heading">How search works</h2>
+          <p>Choose a step to see how the finder uses policy documents and web sources.</p>
+        </header>
+        <SearchFlow answer={answer} report={searchReport} openCatalog={openCatalog} />
+        {answer && searchReport && <details className="search-report">
+          <summary>Latest search details</summary>
+          <dl>
+            <div><dt>Input used</dt><dd>{inputLabels[searchReport.input_mode]}</dd></div>
+            <div><dt>Policy search</dt><dd>{searchLabels[answer.search_mode]}</dd></div>
+            <div><dt>Web search</dt><dd>{webSearchLabels[answer.web_search ?? "skipped"]}</dd></div>
+            <div><dt>Passages found</dt><dd>{searchReport.passage_count}</dd></div>
+            <div><dt>Answer</dt><dd>{answerLabels[answer.mode]}</dd></div>
+          </dl>
+          {!!searchReport.failures?.length && <ul className="search-failure-notes" aria-label="Search fallbacks">
+            {searchReport.failures.map((failure) => <li key={failure.stage}>{failureLabel(failure)}</li>)}
+          </ul>}
+        </details>}
+      </section>
     </main>
-    <footer>Independent guide to Odisha government schemes. Verify eligibility and dates with the official source for each scheme.</footer>
+    <footer className="site-footer">
+      <div className="footer-inner">
+        <div>
+          <strong>Odisha Scheme Finder</strong>
+          <p>Independent guide to Odisha government schemes. Verify eligibility and dates with the official source.</p>
+        </div>
+        <a href="#search-workflow">How search works</a>
+      </div>
+    </footer>
   </>;
 }

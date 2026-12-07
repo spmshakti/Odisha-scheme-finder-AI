@@ -70,6 +70,12 @@ class PolicyTest(unittest.TestCase):
             result = discover(DiscoveryRequest(question="orchard", filters=EvidenceFilters(jurisdiction="central")))
             self.assertEqual(result["answer"]["search_mode"], "keyword")
             self.assertEqual(result["answer"]["citations"][0]["scheme_id"], "test-support")
+            match = next(item for item in result["schemes"] if item["id"] == "test-support")
+            self.assertTrue(match["relevant"])
+            self.assertIn("Orchard workers can apply.", match["match_evidence"]["excerpt"])
+            self.assertEqual(match["match_evidence"]["url"], self.entry["url"])
+            self.assertEqual(match["match_evidence"]["version"], self.entry["version"])
+            self.assertNotIn("match_evidence", next(item for item in result["schemes"] if item["id"] == "ug-merit"))
             self.assertEqual(result["search"]["failures"][0]["kind"], "unavailable")
             self.assertEqual(questions(Question(question="orchard"))["search_mode"], "keyword")
 
@@ -86,6 +92,18 @@ class PolicyTest(unittest.TestCase):
         answer = events[-1]["result"]["answer"]
         self.assertEqual(answer["search_mode"], "keyword")
         self.assertTrue(answer["citations"])
+
+    def test_discovery_hides_weak_passages_and_unrelated_profile_matches(self):
+        with database() as db:
+            passages = evidence_by_ids(db, ["ug-merit-2", "cm-kisan-1"])
+        with patch("backend.main.search_policies", return_value=(passages, "hybrid", False)), patch(
+            "backend.main.start_web_search", return_value=None
+        ):
+            result = discover(DiscoveryRequest(question="Help paying for college"))
+            self.assertEqual([item["id"] for item in result["schemes"] if item["relevant"]], ["ug-merit"])
+            result = discover(DiscoveryRequest(question="Housing assistance for astronauts", profile=SchemeProfile(groups={"student"})))
+            self.assertFalse(any(item["relevant"] for item in result["schemes"]))
+            self.assertEqual(result["answer"]["citations"], [])
 
     def test_qdrant_fuses_independent_branches(self):
         with database() as db:
@@ -122,8 +140,9 @@ class PolicyTest(unittest.TestCase):
         results = check_schemes(profile, evidence)
         matches = {item["id"]: item for item in results}
         self.assertEqual(results[0]["id"], "st-sc-scholarships")
+        self.assertTrue(any("Scheduled Tribe" in reason for reason in matches["st-sc-scholarships"]["match_reasons"]))
+        self.assertTrue(any("gender as woman" in reason for reason in matches["subhadra"]["match_reasons"]))
         for scheme in ("st-sc-scholarships", "subhadra"):
-            self.assertIn("The scheme serves a group you selected.", matches[scheme]["match_reasons"])
             self.assertEqual(matches[scheme]["status"], "potential")
         self.assertIsNone(matches["ug-merit"]["findings"][0]["passed"])
 

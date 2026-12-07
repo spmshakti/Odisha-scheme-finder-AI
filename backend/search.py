@@ -4,6 +4,7 @@ import json
 import logging
 import math
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 from urllib.error import HTTPError
@@ -18,6 +19,49 @@ MODEL_REVISION = "fd1525a9fd15316a2d503bf26ab031a61d056e98"
 MODEL_ID = f"{MODEL}@{MODEL_REVISION}"
 MODES = ("sqlite", "bm25", "dense", "hybrid")
 DENSE_VECTORS = {"dense": {"size": 384, "distance": "Cosine"}}
+
+
+POLICY_QUERY_IGNORE = frozenset("""
+a about all am an and any apply application are assistance available be benefit benefits can could details district do does eligibility eligible
+find for from get give government help how i in information is it know list looking me my need of odisha on or paying please policy policies
+program programmes scheme schemes should support tell than that the their them there these they this to want was what when where
+which who will with would you your documents document required requirements needed process receive yojana
+""".split())
+POLICY_QUERY_EQUIVALENTS = {
+    "education": ("college", "undergraduate", "university", "education", "degree", "degrees",
+                  "student", "students", "scholarship", "scholarships"),
+    "farmer": ("farmer", "farmers", "farming", "cultivator", "cultivators"),
+    "housing": ("housing", "house", "houses", "home", "homes"),
+    "pension": ("pension", "pensions", "pensioner", "pensioners"),
+}
+POLICY_QUERY_CANONICAL = {word: topic for topic, words in POLICY_QUERY_EQUIVALENTS.items() for word in words}
+
+
+def policy_query_terms(text):
+    words = re.findall(r"[^\W_]+", text.casefold())
+    return {POLICY_QUERY_CANONICAL.get(word, word) for word in words if word not in POLICY_QUERY_IGNORE and not word.isdecimal()}
+
+
+def policy_query_expansion(question):
+    return " ".join(word for topic in sorted(policy_query_terms(question)) for word in POLICY_QUERY_EQUIVALENTS.get(topic, ()))
+
+
+def discovery_evidence(question, passages, earlier_schemes=(), earlier_questions=()):
+    """Require topic overlap independently of the retrieval engine's ranking scale."""
+    terms = policy_query_terms(question)
+    if not terms:
+        terms = policy_query_terms(" ".join(earlier_schemes)) or policy_query_terms(" ".join(earlier_questions))
+    if not terms:
+        return []
+    required_overlap = max(min(2, len(terms)), (len(terms) + 1) // 2)
+    accepted = []
+    for passage in passages:
+        names = [policy_query_terms(name) for name in (passage["title"], *passage.get("aliases", ()))]
+        passage_terms = policy_query_terms(f"{passage['topic']} {passage['text']}").union(*names)
+        exact_name = any(name <= terms and name.difference(POLICY_QUERY_EQUIVALENTS) for name in names)
+        if exact_name or len(passage_terms & terms) >= required_overlap:
+            accepted.append(passage)
+    return accepted
 
 
 @lru_cache(maxsize=1)
@@ -218,7 +262,7 @@ def qdrant_search(db, question, variant, mode, filters=None, limit=5):
     return evidence_by_ids(db, [point["payload"]["id"] for point in result["points"]])
 
 
-def search(db, question, filters=None):
+def search(db, question, filters=None, limit=5):
     variant = strategy()
     mode = os.getenv("ODISHA_SEARCH_MODE", "auto")
     if mode == "auto":
@@ -230,7 +274,7 @@ def search(db, question, filters=None):
         return [], "keyword", False
     if mode != "sqlite":
         try:
-            return qdrant_search(db, question, variant, mode, filters), mode, False
+            return qdrant_search(db, question, variant, mode, filters, limit=limit), mode, False
         except (OSError, ValueError, KeyError, TypeError, ImportError, RuntimeError) as error:
             logger.warning("Policy search fell back to SQLite (%s)", type(error).__name__)
-    return lexical_search(db, question, variant, filters), "keyword", mode != "sqlite"
+    return lexical_search(db, question, variant, filters, limit=limit), "keyword", mode != "sqlite"

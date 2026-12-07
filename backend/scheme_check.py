@@ -1,3 +1,4 @@
+from textwrap import shorten
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StrictFloat, StrictInt
@@ -147,8 +148,11 @@ PROFILE_GROUPS = {
 STATUS_ORDER = {"matches_rules": 0, "potential": 1, "review": 2, "unmet": 3}
 
 
-def check_schemes(profile: SchemeProfile | None, text_matches=None):
-    evidence_rank = {scheme: rank for rank, scheme in enumerate(dict.fromkeys(text_matches or ()))}
+def check_schemes(profile: SchemeProfile | None, text_matches=None, *, passages=(), require_evidence=False):
+    first_passage = {}
+    for passage in passages:
+        first_passage.setdefault(passage["scheme_id"], passage)
+    evidence_rank = {scheme: rank for rank, scheme in enumerate(dict.fromkeys(text_matches or first_passage))}
     profile = profile or SchemeProfile()
     profile_groups = profile.groups.copy()
     if profile.age is not None and profile.age >= 60:
@@ -170,15 +174,21 @@ def check_schemes(profile: SchemeProfile | None, text_matches=None):
         matched_question = scheme["id"] in evidence_rank
         matched_selections = groups & selected_groups
         match_reasons = []
-        demographic_match = (
+        women_match = (
             profile.gender == "woman" and "women" in groups
             and (matched_question or not selected_groups or bool(matched_selections))
-            or profile.social_category in {"sc", "st"}
+        )
+        student_category_match = (
+            profile.social_category in {"sc", "st"}
             and "st_sc_student" in groups
             and ("student" in profile_groups or "st_sc_student" in profile.support_options or matched_question)
         )
-        if demographic_match:
-            match_reasons.append("The scheme serves a group you selected.")
+        demographic_match = women_match or student_category_match
+        if women_match:
+            match_reasons.append("Your profile lists your gender as woman, and the catalog lists women among the groups this scheme serves.")
+        if student_category_match:
+            category = "Scheduled Caste" if profile.social_category == "sc" else "Scheduled Tribe"
+            match_reasons.append(f"Your profile lists {category}. This scheme covers students in that category.")
         if matched_selections:
             details = ", ".join(GROUP_DESCRIPTIONS[key] for key in sorted(matched_selections))
             if profile.support_options:
@@ -188,8 +198,8 @@ def check_schemes(profile: SchemeProfile | None, text_matches=None):
             else:
                 match_reasons.append(f"Matches your profile: {details}.")
         if matched_question:
-            match_reasons.append("Policy passages for this scheme matched your search.")
-        relevant = bool(match_reasons)
+            match_reasons.append("The policy search retrieved a passage for this scheme.")
+        relevant = bool(match_reasons) and (matched_question or not require_evidence)
         status = "potential" if matched_question or (
             profile.odisha_resident is not False and (groups & all_groups or demographic_match)
         ) else "review"
@@ -222,6 +232,14 @@ def check_schemes(profile: SchemeProfile | None, text_matches=None):
             "reason": reason,
             "findings": findings,
         }
+        if passage := first_passage.get(scheme["id"]):
+            result["match_evidence"] = {
+                "topic": passage["topic"],
+                "excerpt": shorten(passage["text"], width=320, placeholder="…"),
+                "version": passage["version"],
+                "url": passage["url"],
+                "page": passage.get("page"),
+            }
         results.append(((
             not relevant, not bool(matched_selections and profile.support_options),
             not demographic_match, not bool(matched_selections),

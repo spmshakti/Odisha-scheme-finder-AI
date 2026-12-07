@@ -1,7 +1,7 @@
 ﻿import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import "@fontsource-variable/dm-sans";
-import "@fontsource-variable/space-grotesk";
+import "@fontsource-variable/inter-tight";
+import "@fontsource/instrument-serif/400-italic.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
-  return <html lang="en" suppressHydrationWarning>
+  return <html lang="en" data-theme="dark" suppressHydrationWarning>
     <head>
       <script dangerouslySetInnerHTML={{ __html: `
         (() => {
@@ -18,8 +18,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           try { saved = localStorage.getItem("odisha-theme"); } catch {}
           const root = document.documentElement;
           const manual = saved === "light" || saved === "dark";
-          root.dataset.theme = manual ? saved : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-          if (manual) root.dataset.themeChoice = "manual";
+          root.dataset.theme = manual ? saved : "dark";
         })();
       ` }} />
     </head>
