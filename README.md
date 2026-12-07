@@ -19,7 +19,7 @@ flowchart TD
     Groq --> Result["FastAPI returns the answer and source links"]
 ```
 
-**Retrieval-augmented generation (RAG).** The checked-in catalog supplies curated passages. Optional imports extract and chunk policy documents into SQLite. The production Qdrant index ranks passages by keyword with BM25. A local hybrid index combines keyword and semantic rankings with Reciprocal Rank Fusion. FastAPI sends the retrieved excerpts to Groq and maps its citation IDs back to the original sources.
+**Retrieval-augmented generation (RAG).** The checked-in catalog supplies curated passages. Optional imports extract and chunk policy documents into SQLite. The hosted Qdrant index supports BM25 keyword search or hybrid search with Qdrant Cloud Inference. Hybrid search combines keyword and semantic rankings with Reciprocal Rank Fusion. FastAPI sends the retrieved excerpts to Groq and maps its citation IDs back to the original sources.
 
 ```mermaid
 flowchart LR

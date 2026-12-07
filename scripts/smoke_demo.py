@@ -16,6 +16,7 @@ def main():
     parser.add_argument("origin")
     parser.add_argument("--frontend", action="store_true")
     parser.add_argument("--require-providers", action="store_true")
+    parser.add_argument("--search-mode", choices=("bm25", "hybrid"), default="bm25")
     args = parser.parse_args()
     origin = args.origin.strip().rstrip("/")
     api = origin + "/api" if args.frontend else origin
@@ -40,11 +41,11 @@ def main():
         answer = events[-1]["result"]["answer"]
     else:
         answer = read_json(api + "/questions", payload)
-    if answer.get("search_mode") != "bm25":
-        raise SystemExit("The backend did not use the deployed Qdrant BM25 index")
+    if answer.get("search_mode") != args.search_mode:
+        raise SystemExit(f"Expected Qdrant search mode {args.search_mode}, got {answer.get('search_mode')}")
     mode = answer.get("mode")
     web_status = answer.get("web_search")
-    print(f"Qdrant BM25 confirmed. Answer mode: {mode}. Tavily: {web_status}.")
+    print(f"Qdrant {args.search_mode} confirmed. Answer mode: {mode}. Tavily: {web_status}.")
     if args.require_providers and (mode != "generated" or web_status != "completed" or not answer.get("citations")):
         raise SystemExit("The live search and cited Groq answer did not both succeed")
 

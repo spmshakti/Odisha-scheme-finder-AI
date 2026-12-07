@@ -17,6 +17,7 @@ MODEL = "intfloat/multilingual-e5-small"
 MODEL_REVISION = "fd1525a9fd15316a2d503bf26ab031a61d056e98"
 MODEL_ID = f"{MODEL}@{MODEL_REVISION}"
 MODES = ("sqlite", "bm25", "dense", "hybrid")
+DENSE_VECTORS = {"dense": {"size": 384, "distance": "Cosine"}}
 
 
 @lru_cache(maxsize=1)
@@ -82,13 +83,23 @@ def index_key(variant):
     return f"qdrant:{variant}"
 
 
-def seed_bm25_alias(db, variant):
+def cloud_embedding(text):
+    return {"text": text, "model": MODEL}
+
+
+def seed_index_alias(db, variant, dense=False):
     if revision(db) != "seed":
-        raise ValueError("The managed BM25 index requires the checked-in seed catalog")
-    digest = hashlib.sha256(b"odisha-bm25-v1\n")
+        raise ValueError("The managed index requires the checked-in seed catalog")
+    schema = f"odisha-cloud-hybrid-v1:{MODEL}\n" if dense else "odisha-bm25-v1\n"
+    digest = hashlib.sha256(schema.encode())
     for row in corpus(db, variant):
         digest.update(row["data"].encode("utf-8") + b"\n")
-    return f"odisha_seed_bm25_{variant}_{digest.hexdigest()[:20]}"
+    kind = "hybrid" if dense else "bm25"
+    return f"odisha_seed_{kind}_{variant}_{digest.hexdigest()[:20]}"
+
+
+def seed_bm25_alias(db, variant):
+    return seed_index_alias(db, variant)
 
 
 def create_body_index(path):
@@ -106,7 +117,11 @@ def point_payload(item):
 
 
 def publish_seed_bm25(db, variant):
-    alias = seed_bm25_alias(db, variant)
+    return publish_seed_index(db, variant)
+
+
+def publish_seed_index(db, variant, dense=False):
+    alias = seed_index_alias(db, variant, dense)
     rows = list(corpus(db, variant))
     try:
         request("GET", f"/collections/{alias}")
@@ -117,31 +132,32 @@ def publish_seed_bm25(db, variant):
     else:
         count = request("POST", f"/collections/{alias}/points/count", {"exact": True})["count"]
         if count != len(rows):
-            raise ValueError("The published BM25 index has an unexpected point count")
+            raise ValueError("The published index has an unexpected point count")
         return alias
 
-    name = f"odisha_bm25_{uuid4().hex[:16]}"
+    name = f"odisha_seed_{uuid4().hex[:16]}"
     path = f"/collections/{name}"
-    request("PUT", path, {"vectors": {}})
+    request("PUT", path, {"vectors": DENSE_VECTORS if dense else {}})
     try:
         create_body_index(path)
         for field in ("scheme_id", "jurisdiction", "version"):
             request("PUT", path + "/index?wait=true", {"field_name": field, "field_schema": "keyword"})
         for offset in range(0, len(rows), 32):
-            batch = rows[offset:offset + 32]
+            batch = [point_payload(json.loads(row["data"])) for row in rows[offset:offset + 32]]
             points = [
-                {"id": offset + number, "vector": {}, "payload": point_payload(json.loads(row["data"]))}
-                for number, row in enumerate(batch, 1)
+                {"id": offset + number, "vector": {"dense": cloud_embedding(item["body"])} if dense else {},
+                 "payload": item}
+                for number, item in enumerate(batch, 1)
             ]
             request("PUT", path + "/points?wait=true", {"points": points}, timeout=30)
         count = request("POST", path + "/points/count", {"exact": True})["count"]
         if count != len(rows):
-            raise ValueError("The new BM25 index has an unexpected point count")
+            raise ValueError("The new index has an unexpected point count")
     except Exception:
         try:
             request("DELETE", path)
         except (OSError, ValueError):
-            logger.warning("Could not clean up incomplete BM25 collection %s", name)
+            logger.warning("Could not clean up incomplete seed collection %s", name)
         raise
     request("POST", "/collections/aliases", {
         "actions": [{"create_alias": {"collection_name": name, "alias_name": alias}}],
@@ -154,7 +170,7 @@ def rebuild(db, variant):
     rows = list(corpus(db, variant))
     name = f"odisha_{uuid4().hex[:16]}"
     path = f"/collections/{name}"
-    request("PUT", path, {"vectors": {"dense": {"size": 384, "distance": "Cosine"}}})
+    request("PUT", path, {"vectors": DENSE_VECTORS})
     create_body_index(path)
     for offset in range(0, len(rows), 32):
         batch = [point_payload(json.loads(row["data"])) for row in rows[offset:offset + 32]]
@@ -174,8 +190,9 @@ def rebuild(db, variant):
 
 
 def qdrant_search(db, question, variant, mode, filters=None, limit=5):
-    if mode == "bm25" and os.getenv("ODISHA_QDRANT_SEED_INDEX") == "1":
-        collection = seed_bm25_alias(db, variant)
+    managed_index = os.getenv("ODISHA_QDRANT_SEED_INDEX") == "1"
+    if managed_index:
+        collection = seed_index_alias(db, variant, dense=mode != "bm25")
     else:
         row = db.execute("SELECT value FROM settings WHERE key=?", (index_key(variant),)).fetchone()
         index = json.loads(row[0]) if row else {}
@@ -183,18 +200,21 @@ def qdrant_search(db, question, variant, mode, filters=None, limit=5):
             raise ValueError("Qdrant index is missing or stale")
         collection = index["collection"]
     path = f"/collections/{collection}"
-    if mode != "bm25" and not encoder.cache_info().currsize:
+    if mode != "bm25" and not managed_index and not encoder.cache_info().currsize:
         request("GET", path)
     conditions = [{"key": key, "match": {"value": value}} for key, value in (filters or {}).items()]
     common = {"filter": {"must": conditions}} if conditions else {}
     lexical = {"query": {"text": question}, "using": "body", **common}
-    dense = {"query": embeddings([question], "query")[0], "using": "dense", **common} if mode != "bm25" else None
+    if mode != "bm25":
+        vector = cloud_embedding(question) if managed_index else embeddings([question], "query")[0]
+        dense = {"query": vector, "using": "dense", **common}
     if mode == "hybrid":
         query = {"prefetch": [{**branch, "limit": 20} for branch in (lexical, dense)], "query": {"fusion": "rrf"}}
     else:
         query = lexical if mode == "bm25" else dense
     result = request("POST", path + "/points/query",
-                     {**query, "limit": limit, "with_payload": ["id"]})
+                     {**query, "limit": limit, "with_payload": ["id"]},
+                     timeout=15 if managed_index and mode != "bm25" else 4)
     return evidence_by_ids(db, [point["payload"]["id"] for point in result["points"]])
 
 

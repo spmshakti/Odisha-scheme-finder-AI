@@ -13,7 +13,7 @@ services:
       - key: PYTHON_VERSION
         value: '3.12.12'
       - key: ODISHA_SEARCH_MODE
-        value: bm25
+        sync: false
       - key: ODISHA_CHUNK_STRATEGY
         value: section
       - key: ODISHA_QDRANT_SEED_INDEX
