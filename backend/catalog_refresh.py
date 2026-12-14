@@ -1,4 +1,7 @@
 """Discover scheme listings from approved Odisha department directories."""
+import time
+import socket
+from urllib.error import URLError, HTTPError
 import hashlib
 import json
 import logging
@@ -98,12 +101,62 @@ def listings(html, directory):
 def download_directory(url):
     opener = build_opener(OfficialDirectoryRedirects())
     request = Request(url, headers={"User-Agent": "OdishaSchemeFinder/1.0"})
-    with opener.open(request, timeout=12) as response:
+    with opener.open(request, timeout=30) as response:
         raw = response.read(MAX_HTML_BYTES + 1)
         encoding = response.headers.get_content_charset() or "utf-8"
     if len(raw) > MAX_HTML_BYTES:
         raise ValueError("Scheme directory exceeds the download limit")
     return raw.decode(encoding)
+
+def download_with_retry(directory, attempts=3):
+    for attempt in range(1, attempts + 1):
+        try:
+            print(
+                f"Fetching {directory} "
+                f"(Attempt {attempt}/{attempts})",
+                flush=True
+            )
+
+            result = download_directory(directory)
+
+            print(
+                f"Successfully fetched {directory}",
+                flush=True
+            )
+
+            return result
+
+        except HTTPError as error:
+            if error.code not in (408, 429, 500, 502, 503, 504):
+                raise
+
+            logging.warning(
+                "HTTP error %s for %s",
+                error.code,
+                directory
+            )
+
+            if attempt == attempts:
+                raise
+
+        except (URLError, TimeoutError, ConnectionError) as error:
+            logging.warning(
+                "Connection failed for %s: %s",
+                directory,
+                error
+            )
+
+            if attempt == attempts:
+                raise
+
+        delay = 5 * (2 ** (attempt - 1))
+
+        print(
+            f"Retrying in {delay} seconds...",
+            flush=True
+        )
+
+        time.sleep(delay)
 
 
 def title_key(title):
@@ -112,7 +165,7 @@ def title_key(title):
                     if word not in {"scheme", "yojana", "yojna"})
 
 
-def refresh_snapshot(snapshot=CATALOG_UPDATES, fetch=download_directory):
+def refresh_snapshot(snapshot=CATALOG_UPDATES, fetch=download_with_retry):
     existing = json.loads(snapshot.read_text(encoding="utf-8")) if snapshot.exists() else []
     seed = json.loads(SEED.read_text(encoding="utf-8"))
     known_titles = {title_key(row["title"]) for row in seed}
