@@ -2,6 +2,7 @@ name: Refresh scheme catalog
 
 on:
   workflow_dispatch:
+
   schedule:
     - cron: '23 */6 * * *'
 
@@ -16,34 +17,88 @@ concurrency:
 jobs:
   refresh:
     if: github.ref == 'refs/heads/main' && vars.CATALOG_REFRESH_ENABLED == 'true'
+
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout repository
+        uses: actions/checkout@v5
         with:
           ref: main
-      - uses: actions/setup-python@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Read official scheme directories
-        run: python -m backend.catalog_refresh
-      - name: Save changed catalog and start release
+
+      - name: Check DNS resolution
+        run: |
+          echo "Checking SDTE DNS"
+          getent ahosts sdte.odisha.gov.in || true
+
+          echo "Checking SSEPD DNS"
+          getent ahosts ssepd.odisha.gov.in || true
+
+      - name: Test government website connectivity
+        run: |
+          echo "Testing SDTE website"
+
+          curl -4 -sS -L \
+            --connect-timeout 30 \
+            --max-time 45 \
+            -o /dev/null \
+            -w "HTTP: %{http_code}, IP: %{remote_ip}, Time: %{time_total}s\n" \
+            https://sdte.odisha.gov.in/en/sdte-schemes/major-schemes \
+            || echo "::warning::SDTE connectivity failed"
+
+          echo "Testing SSEPD website"
+
+          curl -4 -sS -L \
+            --connect-timeout 30 \
+            --max-time 45 \
+            -o /dev/null \
+            -w "HTTP: %{http_code}, IP: %{remote_ip}, Time: %{time_total}s\n" \
+            https://ssepd.odisha.gov.in/en/schemes-programme/ssedp-schemes \
+            || echo "::warning::SSEPD connectivity failed"
+
+      - name: Refresh official scheme catalog
+        run: python -u -m backend.catalog_refresh
+
+      - name: Save changed catalog
+        id: catalog
+        run: |
+          set -euo pipefail
+
+          if [ -z "$(git status --porcelain -- backend/catalog_updates.json)" ]; then
+            echo "No catalog changes found."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          python -m json.tool backend/catalog_updates.json > /dev/null
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -- backend/catalog_updates.json
+          git commit -m "Automated refresh of official scheme catalog"
+          git push origin HEAD:main
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Trigger production deployment
+        if: steps.catalog.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          if [ -z "$(git status --porcelain -- backend/catalog_updates.json)" ]; then
-            echo 'No catalog changes found.'
-            exit 0
-          fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- backend/catalog_updates.json
-          git commit -m 'Refresh official scheme directory listings'
-          git push origin HEAD:main
           for attempt in 1 2 3; do
             if gh workflow run ci-cd.yml --ref main; then
+              echo "Deployment workflow triggered successfully"
               exit 0
             fi
+
+            sleep 5
           done
+
           exit 1
